@@ -283,6 +283,7 @@
         pane.querySelectorAll('[data-fo]').forEach((b) => b.addEventListener('click', () => { filtroOrd = b.dataset.fo; draw(); }));
 
         U.$('btnNewOrdine').addEventListener('click', () => {
+          const voceOptionsHtml = listino.map((m) => `<option value="${U.esc(m.idVoce)}" data-prz="${m.prezzoVendita}">${U.esc(m.nomeVoce)} (${U.euro(m.prezzoVendita)})</option>`).join('');
           const bodyHtml = `
             <div class="grid cols-2">
               <div style="grid-column:1 / -1;">
@@ -304,20 +305,63 @@
                 </div>
               </div>
               <div style="grid-column:1 / -1;">
-                <label class="label-sm">Articolo / Kit *</label>
-                <select class="select select-sm" id="oVoce">
-                  ${listino.map((m) => `<option value="${U.esc(m.idVoce)}">${U.esc(m.nomeVoce)} (${U.euro(m.prezzoVendita)})</option>`).join('')}
-                </select>
+                <div class="flex between" style="align-items:center;margin-bottom:6px;">
+                  <label class="label-sm" style="margin:0;">Articoli / Kit ordinati *</label>
+                  <button type="button" class="btn btn-secondary btn-sm" id="oAddItemBtn">+ Aggiungi articolo</button>
+                </div>
+                <div id="oItemsList" class="grid" style="gap:8px;"></div>
+                <div class="flex between mt-8" style="font-size:13px;padding:8px 10px;background:var(--bg-input);border-radius:8px;">
+                  <span class="muted">Totale indicativo articoli:</span>
+                  <strong class="mono" id="oTotalePreview" style="color:var(--orange);">0,00 €</strong>
+                </div>
               </div>
-              <div><label class="label-sm">Quantità</label><input type="number" min="1" value="1" class="input input-sm" id="oQta"></div>
-              <div><label class="label-sm">Taglia</label><input class="input input-sm" id="oTaglia" placeholder="es. S / M / 2XS" style="text-transform:uppercase;"></div>
               <div id="oBoxBorsa" style="grid-column:1 / -1;">
                 <label class="toggle-pill"><input type="checkbox" id="oBorsa"><span>Copri con Borsa Solidale Materiale</span></label>
               </div>
             </div>
           `;
-          const m = U.openModal({ title: 'Nuovo Ordine Materiale', bodyHtml, footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="oSaveBtn">Salva ordine</button>' });
+          const m = U.openModal({ title: 'Nuovo Ordine Materiale (Multi-articolo)', bodyHtml, footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="oSaveBtn">Salva ordine</button>', wide: true });
           if (!m) return;
+
+          const itemsContainer = U.$('oItemsList');
+          function recalcPreview() {
+            let tot = 0;
+            itemsContainer.querySelectorAll('.o-item-row').forEach((row) => {
+              const sel = row.querySelector('.o-voce');
+              const opt = sel && sel.options[sel.selectedIndex];
+              const prz = opt ? parseFloat(opt.dataset.prz || '0') : 0;
+              const qta = Math.max(1, parseInt(row.querySelector('.o-qta').value || '1', 10));
+              tot += prz * qta;
+            });
+            U.$('oTotalePreview').textContent = U.euro(tot);
+          }
+
+          function addItemRow() {
+            const row = document.createElement('div');
+            row.className = 'o-item-row';
+            row.style.cssText = 'display:grid;grid-template-columns:1fr 72px 96px 34px;gap:6px;align-items:center;';
+            row.innerHTML = `
+              <select class="select select-sm o-voce">${voceOptionsHtml}</select>
+              <input type="number" min="1" value="1" class="input input-sm o-qta" title="Quantità">
+              <input class="input input-sm o-taglia" placeholder="Taglia" style="text-transform:uppercase;">
+              <button type="button" class="btn btn-danger btn-sm o-del-row" title="Rimuovi" style="padding:6px 0;">✕</button>
+            `;
+            row.querySelector('.o-voce').addEventListener('change', recalcPreview);
+            row.querySelector('.o-qta').addEventListener('input', recalcPreview);
+            row.querySelector('.o-del-row').addEventListener('click', () => {
+              if (itemsContainer.querySelectorAll('.o-item-row').length <= 1) {
+                U.toast('Deve esserci almeno un articolo.'); return;
+              }
+              row.remove();
+              recalcPreview();
+            });
+            itemsContainer.appendChild(row);
+            recalcPreview();
+          }
+
+          addItemRow();
+          U.$('oAddItemBtn').addEventListener('click', addItemRow);
+
           U.$('oIsEsterno').addEventListener('change', () => {
             const ext = U.$('oIsEsterno').checked;
             U.$('oBoxAtleta').classList.toggle('hidden', ext);
@@ -325,18 +369,31 @@
             U.$('oBoxBorsa').classList.toggle('hidden', ext);
           });
           U.$('oSaveBtn').addEventListener('click', async () => {
+            const items = [];
+            itemsContainer.querySelectorAll('.o-item-row').forEach((row) => {
+              const idVoce = row.querySelector('.o-voce').value;
+              if (idVoce) {
+                items.push({
+                  idVoce,
+                  quantita: Math.max(1, parseInt(row.querySelector('.o-qta').value || '1', 10)),
+                  taglia: row.querySelector('.o-taglia').value.trim().toUpperCase()
+                });
+              }
+            });
+            if (!items.length) { U.toast('Seleziona almeno un articolo.'); return; }
             if (ctx.mode !== 'LIVE') { U.toast('Ordine simulato.'); m.close(); return; }
             const ext = U.$('oIsEsterno').checked;
+            const btn = U.$('oSaveBtn');
+            btn.disabled = true; btn.textContent = 'Salvataggio...';
             const r = await window.AS_API.callApi('ordiniMateriale.save', {
               isEsterno: ext,
               idAtleta: ext ? 'ESTERNO' : U.$('oAtleta').value,
               nomeEsterno: ext ? U.$('oNomeEst').value.trim().toUpperCase() : '',
               telEsterno: ext ? U.$('oTelEst').value.trim() : '',
-              idVoce: U.$('oVoce').value,
-              quantita: Number(U.$('oQta').value || 1),
-              taglia: U.$('oTaglia').value.trim().toUpperCase(),
+              items,
               borsaSolidaleAttiva: ext ? false : U.$('oBorsa').checked
             });
+            btn.disabled = false; btn.textContent = 'Salva ordine';
             U.toast(r.ok ? r.message : r.error);
             if (r.ok) { m.close(); renderMateriale(root, ctx); }
           });
@@ -362,7 +419,10 @@
       } else {
         pane.innerHTML = `
           <div class="card">
-            <h2 class="card-title">Listino Materiale ${isDirezione(ctx) ? '(Modificabile — Direzione)' : '(Sola lettura — Segreteria)'}</h2>
+            <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
+              <h2 class="card-title" style="margin:0;">Listino Materiale ${isDirezione(ctx) ? '(Modificabile — Direzione)' : '(Sola lettura — Segreteria)'}</h2>
+              ${isDirezione(ctx) ? '<button type="button" class="btn btn-primary btn-sm" id="btnNewListinoVoce">+ Nuovo Kit / Prodotto</button>' : ''}
+            </div>
             <div class="table-wrap mt-8">
               <table class="data-table">
                 <thead><tr><th>Articolo / Kit</th><th>Prezzo</th><th>1ª Squadra</th>${isDirezione(ctx) ? '<th>Azione</th>' : ''}</tr></thead>
@@ -379,6 +439,78 @@
             </div>
           </div>
         `;
+        const btnNewVoce = U.$('btnNewListinoVoce');
+        if (btnNewVoce) {
+          btnNewVoce.addEventListener('click', () => {
+            const bodyHtml = `
+              <div class="grid cols-2">
+                <div>
+                  <label class="label-sm">Tipologia *</label>
+                  <select class="select select-sm" id="lvTipo">
+                    <option value="PRODOTTO">Prodotto singolo (es. Maglietta, Calzini, Felpa)</option>
+                    <option value="KIT">Kit completo</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="label-sm">Prezzo di vendita (€) *</label>
+                  <input type="number" step="0.01" min="0" class="input input-sm" id="lvPrezzo" placeholder="es. 25.00">
+                </div>
+                <div style="grid-column:1 / -1;">
+                  <label class="label-sm">Nome kit o prodotto *</label>
+                  <input class="input input-sm" id="lvNome" placeholder="es. FELPA RAPPRESENTANZA ARTEN SEREN" style="text-transform:uppercase;">
+                </div>
+                <div>
+                  <label class="label-sm">Destinatari</label>
+                  <select class="select select-sm" id="lvDest">
+                    <option value="TUTTI">Tutti (Soci + Esterni)</option>
+                    <option value="SETTORE_GIOVANILE">Settore Giovanile</option>
+                    <option value="PRIMA_SQUADRA">Prima Squadra</option>
+                    <option value="ESTERNI">Esterni / Tifosi</option>
+                  </select>
+                </div>
+                <div style="display:flex;align-items:flex-end;">
+                  <label class="toggle-pill" style="width:100%;">
+                    <input type="checkbox" id="lvGratuito">
+                    <span>Gratuito per 1ª Squadra</span>
+                  </label>
+                </div>
+                <div style="grid-column:1 / -1;">
+                  <label class="label-sm">Note (opzionali)</label>
+                  <input class="input input-sm" id="lvNote" placeholder="es. Givova nero/arancio fluo">
+                </div>
+              </div>
+            `;
+            const m = U.openModal({
+              title: 'Nuovo Kit / Prodotto nel Listino',
+              subtitle: 'Verrà salvato nel database e sarà subito selezionabile negli ordini',
+              bodyHtml,
+              footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="lvSaveBtn">Salva nel Listino</button>'
+            });
+            if (!m) return;
+            U.$('lvSaveBtn').addEventListener('click', async () => {
+              const nome = U.$('lvNome').value.trim().toUpperCase();
+              const prezzo = parseFloat(String(U.$('lvPrezzo').value).replace(',', '.'));
+              if (!nome) { U.toast('Inserisci il nome del kit o prodotto.'); return; }
+              if (isNaN(prezzo) || prezzo < 0) { U.toast('Inserisci un prezzo valido.'); return; }
+              if (ctx.mode !== 'LIVE') { U.toast('Prodotto aggiunto (anteprima locale).'); m.close(); return; }
+              const btn = U.$('lvSaveBtn');
+              btn.disabled = true; btn.textContent = 'Salvataggio...';
+              const r = await window.AS_API.callApi('listino.updatePrezzo', {
+                isNew: true,
+                tipoVoce: U.$('lvTipo').value,
+                nomeVoce: nome,
+                prezzoVendita: prezzo,
+                destinatari: U.$('lvDest').value,
+                gratuitoPrimaSquadra: U.$('lvGratuito').checked,
+                note: U.$('lvNote').value.trim()
+              });
+              btn.disabled = false; btn.textContent = 'Salva nel Listino';
+              U.toast(r.ok ? r.message : r.error);
+              if (r.ok) { m.close(); renderMateriale(root, ctx); }
+            });
+          });
+        }
+
         pane.querySelectorAll('[data-edit-prz]').forEach((b) => b.addEventListener('click', async () => {
           const item = listino.find((x) => x.idVoce === b.dataset.editPrz);
           const nuovo = prompt(`Nuovo prezzo (€) per ${item.nomeVoce}:`, item.prezzoVendita);

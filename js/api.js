@@ -1,6 +1,6 @@
 /**
  * Client API CORS-safe verso Google Apps Script (POST text/plain).
- * Mantiene il token in localStorage e la cache solo dei dati non critici per apertura rapida.
+ * Mantiene il token in localStorage e gestisce timeout esteso per upload foto/PDF.
  */
 (function () {
   const TOKEN_KEY = 'as_gestionale_token_v2';
@@ -35,7 +35,7 @@
     localStorage.removeItem(PERMS_KEY);
   }
 
-  async function callApi(action, payload) {
+  async function callApi(action, payload, opts) {
     if (!isLiveMode()) {
       return { ok: false, error: 'Backend Apps Script non configurato (API_URL vuoto).' };
     }
@@ -46,8 +46,11 @@
       payload: payload || {}
     });
 
+    const isUpload = action === 'documenti.upload' || (action === 'visite.save' && payload && Array.isArray(payload.allegati) && payload.allegati.length > 0);
+    const timeoutMs = (opts && opts.timeoutMs) ? opts.timeoutMs : (isUpload ? 55000 : 28000);
+
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 25000);
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
 
     try {
       const res = await fetch(window.APP_CONFIG.API_URL, {
@@ -63,7 +66,7 @@
       return json;
     } catch (err) {
       if (err.name === 'AbortError') {
-        return { ok: false, error: 'Connessione lenta o server non raggiungibile. Riprova tra qualche secondo.' };
+        return { ok: false, error: isUpload ? 'Upload troppo lento o file troppo pesante. Riprova con connessione stabile o foto più leggera.' : 'Connessione lenta o server non raggiungibile. Riprova tra qualche secondo.' };
       }
       return { ok: false, error: 'Impossibile contattare il server. Controlla la rete o API_URL.' };
     } finally {

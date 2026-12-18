@@ -451,3 +451,259 @@ table.data-table td {
   .cols-2 { grid-template-columns: repeat(2, 1fr); }
   .toast { bottom: 24px; }
 }
+
+/* ========= FASE 2: Modali, Tab, Filtri, Semafori, Upload ========= */
+.cols-3 { grid-template-columns: 1fr; }
+.form-section {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 12px;
+}
+.form-section-title {
+  font-size: 13px;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: var(--orange-bright);
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.label-sm {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+.input-sm, .select-sm {
+  padding: 9px 11px;
+  font-size: 14px;
+}
+textarea.input { resize: vertical; min-height: 68px; }
+
+.dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.dot-ok { background: var(--ok); }
+.dot-warn { background: var(--warn); }
+.dot-err { background: var(--err); }
+.dot-muted { background: var(--text-muted); }
+
+/* Filter toolbar & chips */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.toolbar .search-box { flex: 1 1 220px; }
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.chip {
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text-muted);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.chip:hover { border-color: var(--orange); color: var(--text); }
+.chip.active {
+  background: var(--orange-soft);
+  border-color: var(--orange);
+  color: var(--orange-bright);
+}
+
+/* Mobile athlete card list */
+.athlete-cards { display: grid; gap: 10px; }
+.athlete-desktop-table { display: none; }
+.doc-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 800;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.doc-mini.has { background: var(--ok-soft); border-color: rgba(34, 197, 94, 0.4); color: #86EFAC; }
+.doc-mini.miss { background: var(--err-soft); border-color: rgba(239, 68, 68, 0.35); color: #FCA5A5; }
+
+/* Sub-tabs inside modal */
+.subtabs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 6px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  -webkit-overflow-scrolling: touch;
+}
+.subtab {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--text-muted);
+  border-radius: 9px;
+  padding: 7px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.subtab.active {
+  background: var(--orange-soft);
+  border-color: var(--border-accent);
+  color: var(--orange-bright);
+}
+
+/* Upload zone */
+.upload-box {
+  border: 1.5px dashed var(--border-accent);
+  background: rgba(255, 106, 0, 0.05);
+  border-radius: 12px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.upload-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.btn-file { position: relative; overflow: hidden; }
+.btn-file input[type=file] {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+  width: 100%;
+  height: 100%;
+}
+.btn-wa {
+  background: rgba(34, 197, 94, 0.14);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  color: #86EFAC;
+}
+.btn-wa:hover { background: rgba(34, 197, 94, 0.24); }
+
+/* Modals */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(4px);
+  z-index: 80;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+}
+.modal-dialog {
+  width: 100%;
+  max-width: 680px;
+  max-height: 94dvh;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 18px 18px 0 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+.modal-dialog-wide { max-width: 860px; }
+.modal-head {
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.modal-title { font-size: 16px; font-weight: 800; line-height: 1.25; }
+.modal-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.modal-close {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.modal-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+  flex: 1;
+  -webkit-overflow-scrolling: touch;
+}
+.modal-foot {
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--border);
+  background: var(--bg-elevated);
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+}
+
+/* Mobile "Altro" bottom drawer */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.72);
+  z-index: 70;
+  display: flex;
+  align-items: flex-end;
+}
+.drawer-sheet {
+  width: 100%;
+  background: var(--bg-elevated);
+  border-top: 1px solid var(--border);
+  border-radius: 18px 18px 0 0;
+  padding: 16px 14px calc(18px + env(safe-area-inset-bottom));
+}
+.drawer-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.kv-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px 14px;
+}
+.kv-item { min-width: 0; }
+.kv-k { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.4px; }
+.kv-v { font-size: 13.5px; font-weight: 600; word-break: break-word; }
+
+@media (min-width: 900px) {
+  .cols-3 { grid-template-columns: repeat(3, 1fr); }
+  .kv-grid { grid-template-columns: repeat(3, 1fr); }
+  .athlete-cards { display: none; }
+  .athlete-desktop-table { display: block; }
+  .modal-backdrop { align-items: center; padding: 20px; }
+  .modal-dialog { border-radius: 16px; max-height: 90dvh; }
+  .modal-foot { padding: 12px 16px; }
+}

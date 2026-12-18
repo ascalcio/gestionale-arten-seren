@@ -11,7 +11,9 @@
     users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M18.5 14.5c2 .6 3.5 2.2 3.5 4.5"/></svg>',
     field: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="12" y1="5" x2="12" y2="19"/><circle cx="12" cy="12" r="2.5"/></svg>',
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3.5v5.5c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6.5L12 3z"/></svg>',
-    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>'
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>'
   };
 
   const CATEGORIE_FALLBACK = [
@@ -37,6 +39,8 @@
     activeView: 'dashboard',
     configLoaded: false,
     categorie: CATEGORIE_FALLBACK,
+    regoleFuoriQuota: [],
+    giorniAlertVisita: 30,
     stagioneAttiva: window.APP_CONFIG.STAGIONE_DEFAULT || '2026/2027',
     simFratelli: [
       { ref: 'FR-1', nome: 'Fratello A (esempio)', categoria: 'GIOVANISSIMI', tipoQuota: 'STANDARD', borsaSolidaleAttiva: false, borsaSolidaleModalita: 'TOTALE', borsaSolidaleImporto: 0 },
@@ -100,18 +104,21 @@
   }
 
   function getMenuForRole(ruolo) {
-    const items = [{ id: 'dashboard', label: 'Home', fullLabel: 'Dashboard', icon: ICONS.home }];
+    const items = [
+      { id: 'dashboard', label: 'Home', fullLabel: 'Dashboard', icon: ICONS.home },
+      { id: 'atleti', label: 'Atleti', fullLabel: 'Atleti & Iscrizioni', icon: ICONS.users },
+      { id: 'visite', label: 'Visite', fullLabel: 'Visite Mediche', icon: ICONS.heart }
+    ];
     if (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA') {
+      items.push({ id: 'genitori', label: 'Famiglie', fullLabel: 'Famiglie & Genitori', icon: ICONS.users });
       items.push({ id: 'simulatore', label: 'Quote', fullLabel: 'Quote, Fratelli & Borsa', icon: ICONS.calc });
     }
     if (ruolo === 'DIREZIONE' || ruolo === 'MISTER') {
-      items.push({ id: 'campo', label: 'Campo', fullLabel: 'Allenamenti & Campi (Fase 2)', icon: ICONS.field });
+      items.push({ id: 'campo', label: 'Campo', fullLabel: 'Allenamenti & Campi', icon: ICONS.field });
     }
     if (ruolo === 'DIREZIONE') {
-      items.push({ id: 'utenti', label: 'Utenti', fullLabel: 'Utenti, Ruoli & PIN', icon: ICONS.users });
+      items.push({ id: 'utenti', label: 'Utenti', fullLabel: 'Utenti, Ruoli & PIN', icon: ICONS.shield });
       items.push({ id: 'sistema', label: 'Sistema', fullLabel: 'Config & Audit Log', icon: ICONS.shield });
-    } else {
-      items.push({ id: 'roadmap', label: 'Moduli', fullLabel: 'Prossimi Moduli', icon: ICONS.shield });
     }
     items.push({ id: 'profilo', label: 'Profilo', fullLabel: 'Profilo & Installa App', icon: ICONS.user });
     return items;
@@ -124,15 +131,31 @@
     ).join('');
     $('sideNav').innerHTML = sideHtml;
 
-    const bottomItems = items.slice(0, 5);
+    const hasMore = items.length > 5;
+    const bottomItems = hasMore ? items.slice(0, 4) : items;
+    const moreItems = hasMore ? items.slice(4) : [];
     const bottomHtml = bottomItems.map((it) =>
       `<button type="button" class="bnav-btn ${state.activeView === it.id ? 'active' : ''}" data-view="${it.id}">${it.icon}<span>${esc(it.label)}</span></button>`
-    ).join('');
+    ).join('') + (hasMore ? `<button type="button" class="bnav-btn" id="bnavMoreBtn">${ICONS.more}<span>Altro</span></button>` : '');
     $('bottomNav').innerHTML = bottomHtml;
 
     document.querySelectorAll('[data-view]').forEach((btn) => {
       btn.addEventListener('click', () => navigate(btn.dataset.view));
     });
+    const moreBtn = $('bnavMoreBtn');
+    if (moreBtn) {
+      moreBtn.addEventListener('click', () => {
+        const dr = $('drawerRoot');
+        dr.innerHTML = `<div class="drawer-backdrop" id="drBack"><div class="drawer-sheet"><div class="drawer-title">Altre sezioni</div>${
+          moreItems.map((it) => `<button type="button" class="side-btn" data-dr-view="${it.id}">${it.icon}<span>${esc(it.fullLabel)}</span></button>`).join('')
+        }</div></div>`;
+        dr.classList.remove('hidden');
+        $('drBack').addEventListener('click', (e) => { if (e.target.id === 'drBack') { dr.classList.add('hidden'); dr.innerHTML = ''; } });
+        dr.querySelectorAll('[data-dr-view]').forEach((b) => b.addEventListener('click', () => {
+          dr.classList.add('hidden'); dr.innerHTML = ''; navigate(b.dataset.drView);
+        }));
+      });
+    }
   }
 
   function enterApp(user, perms, mode) {
@@ -154,6 +177,8 @@
         if (res && res.ok && res.data && Array.isArray(res.data.categorie) && res.data.categorie.length > 0) {
           state.categorie = res.data.categorie;
           state.stagioneAttiva = res.data.stagioneAttiva || state.stagioneAttiva;
+          if (Array.isArray(res.data.regoleFuoriQuota)) state.regoleFuoriQuota = res.data.regoleFuoriQuota;
+          if (res.data.giorniAlertVisita) state.giorniAlertVisita = Number(res.data.giorniAlertVisita);
           state.configLoaded = true;
           if (state.user) {
             $('topbarMeta').textContent = `Stagione ${state.stagioneAttiva} · ${state.user.nomeCompleto}`;
@@ -192,7 +217,11 @@
     const root = $('viewRoot');
     root.innerHTML = '<div class="card muted">Caricamento...</div>';
 
+    const f2Ctx = { mode: state.mode, user: state.user, perms: state.perms, categorie: state.categorie, regoleFuoriQuota: state.regoleFuoriQuota, giorniAlertVisita: state.giorniAlertVisita };
     if (viewId === 'dashboard') return renderDashboard(root);
+    if (viewId === 'atleti' && window.AS_FASE2) return window.AS_FASE2.renderAtleti(root, f2Ctx);
+    if (viewId === 'visite' && window.AS_FASE2) return window.AS_FASE2.renderVisite(root, f2Ctx);
+    if (viewId === 'genitori' && window.AS_FASE2) return window.AS_FASE2.renderGenitori(root, f2Ctx);
     if (viewId === 'simulatore') return renderSimulatore(root);
     if (viewId === 'campo') return renderCampoRoadmap(root);
     if (viewId === 'utenti') return renderUtenti(root);
@@ -261,7 +290,7 @@
       <div class="card card-accent mt-16">
         <div class="flex between" style="flex-wrap:wrap;gap:8px;">
           <div>
-            <h2 class="card-title">Fase 1 attiva — Fondamenta &amp; Sicurezza</h2>
+            <h2 class="card-title">Fase 2 attiva — Anagrafiche, Visite &amp; Famiglie</h2>
             <p class="muted" style="margin:0;font-size:13.5px;">${esc(accessSummary)}</p>
           </div>
           <span class="badge badge-ok">RBAC attivo</span>

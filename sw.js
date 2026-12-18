@@ -1,5 +1,5 @@
-/* Service Worker â€” cache della sola shell statica (mai cache delle API con dati sensibili). */
-const CACHE_NAME = 'arten-seren-shell-v2.0.2';
+/* Service Worker — cache della sola shell statica (mai cache delle API con dati sensibili). */
+const CACHE_NAME = 'arten-seren-shell-v2.1.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -7,6 +7,8 @@ const APP_SHELL = [
   './css/theme.css',
   './js/config.js',
   './js/api.js',
+  './js/utils.js',
+  './js/fase2.js',
   './js/app.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
@@ -30,7 +32,6 @@ self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
-  // Esclude sempre chiamate API Google Apps Script
   if (url.hostname.includes('script.google.com') || url.hostname.includes('script.googleusercontent.com')) {
     return;
   }

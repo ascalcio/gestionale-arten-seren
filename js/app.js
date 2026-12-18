@@ -15,8 +15,8 @@
   };
 
   const CATEGORIE_FALLBACK = [
-    { categoria: 'BABY SCHOOL', quotaStandard: 25, quotaPrimaIscrizione: 25, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
-    { categoria: 'PICCOLI AMICI', quotaStandard: 50, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'BABY SCHOOL', quotaStandard: 25, quotaPrimaIscrizione: 25, quotaMetaStagione: 0, scontoFratelliPerc: 0 },
+    { categoria: 'PICCOLI AMICI', quotaStandard: 50, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 0 },
     { categoria: 'PRIMI CALCI', quotaStandard: 250, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
     { categoria: 'PULCINI', quotaStandard: 250, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
     { categoria: 'ESORDIENTI', quotaStandard: 250, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
@@ -35,6 +35,7 @@
     user: null,
     perms: null,
     activeView: 'dashboard',
+    configLoaded: false,
     categorie: CATEGORIE_FALLBACK,
     stagioneAttiva: window.APP_CONFIG.STAGIONE_DEFAULT || '2026/2027',
     simFratelli: [
@@ -147,6 +148,22 @@
 
     renderNav();
     navigate('dashboard');
+
+    if (mode === 'LIVE' && !state.configLoaded) {
+      window.AS_API.callApi('config.getPublic', {}).then((res) => {
+        if (res && res.ok && res.data && Array.isArray(res.data.categorie) && res.data.categorie.length > 0) {
+          state.categorie = res.data.categorie;
+          state.stagioneAttiva = res.data.stagioneAttiva || state.stagioneAttiva;
+          state.configLoaded = true;
+          if (state.user) {
+            $('topbarMeta').textContent = `Stagione ${state.stagioneAttiva} · ${state.user.nomeCompleto}`;
+          }
+          if (state.activeView === 'simulatore') {
+            renderSimulatore($('viewRoot'));
+          }
+        }
+      }).catch(() => {});
+    }
   }
 
   function exitApp() {
@@ -156,6 +173,8 @@
     }
     state.user = null;
     state.perms = null;
+    state.configLoaded = false;
+    state.categorie = CATEGORIE_FALLBACK;
     $('appShell').classList.add('hidden');
     $('loginScreen').classList.remove('hidden');
     $('loginPin').value = '';
@@ -306,7 +325,7 @@
   // ---------------- SIMULATORE SCONTO FRATELLI & BORSA SOLIDALE ----------------
   function calcFamigliaLocal(fratelli) {
     const items = fratelli.map((f, idx) => {
-      const cat = state.categorie.find((c) => c.categoria === f.categoria) || state.categorie[3];
+      const cat = state.categorie.find((c) => c.categoria === f.categoria) || state.categorie[3] || state.categorie[0];
       const base = f.tipoQuota === 'PRIMA_ISCRIZIONE' ? Number(cat.quotaPrimaIscrizione)
         : f.tipoQuota === 'GRATUITA' ? 0
         : Number(cat.quotaStandard);
@@ -349,14 +368,17 @@
       : 0;
     const dovMat = gratPS ? 0 : Math.max(0, subMat - borsaMat);
 
-    const catOptions = (selected) => state.categorie.map((c) =>
-      `<option value="${esc(c.categoria)}" ${c.categoria === selected ? 'selected' : ''}>${esc(c.categoria)} (${euro(c.quotaStandard)})</option>`
-    ).join('');
+    const catOptions = (selected) => state.categorie.map((c) => {
+      const excl = Number(c.scontoFratelliPerc || 0) <= 0 && Number(c.quotaStandard || 0) > 0;
+      return `<option value="${esc(c.categoria)}" ${c.categoria === selected ? 'selected' : ''}>${esc(c.categoria)} (${euro(c.quotaStandard)}${excl ? ' · no sconto frat.' : ''})</option>`;
+    }).join('');
 
     const rowsHtml = state.simFratelli.map((f, idx) => {
       const r = res.righe[idx];
       const badge = r.tipoQuota === 'PRIMA_ISCRIZIONE'
         ? '<span class="badge badge-muted">No sconto (Prima iscr.)</span>'
+        : (r.tipoQuota !== 'GRATUITA' && r.base > 0 && r.perc <= 0)
+        ? '<span class="badge badge-muted">No sconto (Cat. esclusa)</span>'
         : r.sconto > 0
         ? `<span class="badge badge-orange">Sconto -${r.perc}%</span>`
         : '<span class="badge badge-muted">Quota piena</span>';
@@ -404,7 +426,7 @@
           <div>
             <h2 class="card-title">Regola Sconto Fratelli &amp; Borsa Solidale</h2>
             <p class="muted" style="margin:0;font-size:13px;">
-              Nessuno sconto su <strong>Prima Iscrizione</strong>. Tra fratelli idonei, lo sconto (50%) va <strong>solo alla quota più bassa</strong>. La Borsa Solidale si applica dopo lo sconto e non genera ricevuta fiscale di pagamento.
+              Nessuno sconto su <strong>Prima Iscrizione</strong>, <strong>Baby School</strong> e <strong>Piccoli Amici</strong> (quote già ridotte). Tra fratelli idonei, lo sconto (50%) va <strong>solo alla quota più bassa</strong>. La Borsa Solidale si applica dopo lo sconto e non genera ricevuta fiscale di pagamento.
             </p>
           </div>
           <div class="flex gap-8">
@@ -806,5 +828,7 @@
     }
   }
 
+  document.addEventListener('DOMContentLoaded', init);
+})();
   document.addEventListener('DOMContentLoaded', init);
 })();

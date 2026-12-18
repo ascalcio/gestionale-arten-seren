@@ -10,7 +10,7 @@
   const TIPI_RIC_UI = {
     ISCRIZIONE_SOCIETA: {
       label: 'Iscrizione alla società (Quota stagionale)',
-      causaleDefault: (st) => `Quota iscrizione societaria stagione ${st}`,
+      causaleDefault: (st) => `Quota iscrizione corso dilettantistico di Calcio – stagione ${st}`,
       norma: 'Art. 148 c.3 TUIR / D.Lgs. 36/2021 · Fuori campo IVA · Detraibile 19% (5-18 anni) se tracciabile.'
     },
     TORNEO_ATTIVITA: {
@@ -61,6 +61,7 @@
             <option value="BONIFICO">Bonifico bancario</option>
             <option value="POS">POS / Carta</option>
             <option value="SATISPAY">Satispay</option>
+            <option value="ASSEGNO">Assegno bancario</option>
             <option value="CONTANTI">Contanti (non tracciabile)</option>
           </select>
         </div>
@@ -727,5 +728,142 @@
     draw();
   }
 
-  window.AS_FASE3 = { openRegistraPagamentoModal, renderMateriale, renderEconomia };
+  
+  // =========================================================================
+  // VISTA DEDICATA: PAGAMENTI (Operativa — Quote Iscrizioni + Materiale)
+  // =========================================================================
+  async function renderPagamenti(root, ctx) {
+    let tab = 'iscrizioni';
+    let iscList = [], ordini = [];
+    if (ctx.mode === 'LIVE') {
+      const [iRes, oRes] = await Promise.all([
+        window.AS_API.callApi('pagamenti.situazioneIscrizioni', {}),
+        window.AS_API.callApi('ordiniMateriale.list', {})
+      ]);
+      if (iRes.ok && iRes.data) iscList = iRes.data.iscrizioni || [];
+      if (oRes.ok && oRes.data) ordini = (oRes.data.ordini || []).filter((o) => o.statoOrdine !== 'ANNULLATO');
+    }
+
+    let filtroIsc = 'DA_PAGARE';
+    let filtroMat = 'DA_PAGARE';
+
+    function draw() {
+      const iscDaPag = iscList.filter((x) => x.residuoFamiglia > 0).length;
+      const ricDaInv = iscList.filter((x) => x.idUltimoPagamento && !x.ricevutaInviata).length;
+      const matDaPag = ordini.filter((o) => o.residuoFamiglia > 0).length;
+
+      root.innerHTML = `
+        <div class="subtabs">
+          <button type="button" class="subtab ${tab === 'iscrizioni' ? 'active' : ''}" data-pt="iscrizioni">Quote Iscrizioni (${iscDaPag} da pagare)</button>
+          <button type="button" class="subtab ${tab === 'materiale' ? 'active' : ''}" data-pt="materiale">Materiale / Kit (${matDaPag} da pagare)</button>
+        </div>
+        <div id="pagPane"></div>
+      `;
+      root.querySelectorAll('[data-pt]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.pt; draw(); }));
+      const pane = U.$('pagPane');
+
+      if (tab === 'iscrizioni') {
+        const list = iscList.filter((r) => {
+          if (filtroIsc === 'DA_PAGARE') return r.residuoFamiglia > 0;
+          if (filtroIsc === 'SALDATE') return r.residuoFamiglia <= 0;
+          if (filtroIsc === 'DA_INVIARE') return r.idUltimoPagamento && !r.ricevutaInviata;
+          return true;
+        });
+        pane.innerHTML = `
+          <div class="card">
+            <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
+              <div>
+                <h2 class="card-title" style="margin:0;">Pagamenti Quote Iscrizione</h2>
+                <div class="muted" style="font-size:12px;">${iscDaPag} da saldare · ${ricDaInv} ricevute da inviare</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPagLibero">+ Ricevuta Torneo / Donazione</button>
+            </div>
+            <div class="chip-row mt-8">
+              ${[['DA_PAGARE',`Da pagare (${iscDaPag})`],['DA_INVIARE',`Ricevuta da inviare (${ricDaInv})`],['SALDATE','Saldate'],['TUTTE',`Tutte (${iscList.length})`]]
+                .map(([k, l]) => `<button type="button" class="chip ${filtroIsc === k ? 'active' : ''}" data-pfi="${k}">${l}</button>`).join('')}
+            </div>
+            <div class="table-wrap mt-12">
+              <table class="data-table">
+                <thead><tr><th>Atleta</th><th>Dovuto / Pagato</th><th>Residuo</th><th>Ricevuta</th><th>Azioni</th></tr></thead>
+                <tbody>
+                  ${list.map((r) => `
+                    <tr>
+                      <td><strong>${U.esc(r.nomeCompleto)}</strong><div class="muted" style="font-size:11px;">${U.esc(r.categoria)}</div></td>
+                      <td class="mono">${U.euro(r.importoDovutoFamiglia)}<div class="muted" style="font-size:11px;">Pagato: ${U.euro(r.importoPagato)}</div></td>
+                      <td class="mono">${r.residuoFamiglia > 0 ? `<strong style="color:var(--warn);">${U.euro(r.residuoFamiglia)}</strong>` : '<span class="badge badge-ok">Saldato</span>'}</td>
+                      <td>${r.numeroRicevuta ? `<div class="mono" style="font-size:12px;">${U.esc(r.numeroRicevuta)}</div>${r.ricevutaInviata ? '<span class="badge badge-ok">Inviata</span>' : '<span class="badge badge-warn">Da inviare</span>'}` : '<span class="muted">Nessuna</span>'}</td>
+                      <td>
+                        <div class="flex gap-8" style="flex-wrap:wrap;">
+                          ${r.residuoFamiglia > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-pinc="${U.esc(r.idIscrizione)}">Incassa</button>` : ''}
+                          ${r.linkPdf ? `<a href="${U.esc(r.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
+                          ${r.idUltimoPagamento && !r.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-pinv="${U.esc(r.idUltimoPagamento)}" data-pmail="${U.esc(r.emailSuggerita || '')}">Invia Email</button>` : ''}
+                        </div>
+                      </td>
+                    </tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuna posizione in questo filtro.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        pane.querySelectorAll('[data-pfi]').forEach((b) => b.addEventListener('click', () => { filtroIsc = b.dataset.pfi; draw(); }));
+        U.$('btnPagLibero').addEventListener('click', () => openRegistraPagamentoModal({}, ctx, () => renderPagamenti(root, ctx)));
+        pane.querySelectorAll('[data-pinc]').forEach((b) => b.addEventListener('click', () => {
+          const r = iscList.find((x) => x.idIscrizione === b.dataset.pinc);
+          if (!r) return;
+          openRegistraPagamentoModal({
+            idAtleta: r.idAtleta, idIscrizione: r.idIscrizione, nomeAtleta: r.nomeCompleto,
+            tipoRicevuta: 'ISCRIZIONE_SOCIETA', importoSuggerito: r.residuoFamiglia,
+            intestatario: r.intestatarioSuggerito, cfIntestatario: r.cfSuggerito,
+            indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita
+          }, ctx, () => renderPagamenti(root, ctx));
+        }));
+        pane.querySelectorAll('[data-pinv]').forEach((b) => b.addEventListener('click', async () => {
+          const to = prompt('Email a cui inviare la ricevuta PDF:', b.dataset.pmail || '');
+          if (!to) return;
+          const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: b.dataset.pinv, email: to });
+          U.toast(res.ok ? res.message : res.error);
+          if (res.ok) renderPagamenti(root, ctx);
+        }));
+      } else {
+        const list = ordini.filter((o) => filtroMat === 'DA_PAGARE' ? o.residuoFamiglia > 0 : (filtroMat === 'SALDATI' ? o.residuoFamiglia <= 0 : true));
+        pane.innerHTML = `
+          <div class="card">
+            <h2 class="card-title">Pagamenti Materiale &amp; Kit (Soci + Esterni)</h2>
+            <div class="chip-row mt-8">
+              ${[['DA_PAGARE',`Da pagare (${matDaPag})`],['SALDATI','Saldati / Gratuiti'],['TUTTI',`Tutti (${ordini.length})`]]
+                .map(([k, l]) => `<button type="button" class="chip ${filtroMat === k ? 'active' : ''}" data-pfm="${k}">${l}</button>`).join('')}
+            </div>
+            <div class="table-wrap mt-12">
+              <table class="data-table">
+                <thead><tr><th>Acquirente</th><th>Articolo</th><th>Consegna</th><th>Residuo</th><th>Azione</th></tr></thead>
+                <tbody>
+                  ${list.map((o) => `
+                    <tr>
+                      <td><strong>${U.esc(o.nomeAtleta)}</strong>${o.isEsterno ? ' <span class="badge badge-muted">Esterno</span>' : ''}</td>
+                      <td>${U.esc(o.descrizione)} (x${o.quantita})</td>
+                      <td><span class="badge ${o.statoOrdine === 'CONSEGNATO' ? 'badge-ok' : 'badge-warn'}">${U.esc(o.statoOrdine)}</span></td>
+                      <td class="mono">${o.residuoFamiglia > 0 ? `<strong style="color:var(--warn);">${U.euro(o.residuoFamiglia)}</strong>` : '<span class="badge badge-ok">OK</span>'}</td>
+                      <td>${o.residuoFamiglia > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-pmat="${U.esc(o.idOrdine)}">Incassa</button>` : '—'}</td>
+                    </tr>`).join('') || '<tr><td colspan="5" class="muted">Nessun ordine in questo filtro.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        pane.querySelectorAll('[data-pfm]').forEach((b) => b.addEventListener('click', () => { filtroMat = b.dataset.pfm; draw(); }));
+        pane.querySelectorAll('[data-pmat]').forEach((b) => b.addEventListener('click', () => {
+          const ord = ordini.find((x) => x.idOrdine === b.dataset.pmat);
+          if (!ord) return;
+          openRegistraPagamentoModal({
+            idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: ord.nomeAtleta,
+            tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: ord.nomeAtleta, email: ord.email || '',
+            importoSuggerito: ord.residuoFamiglia, causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
+          }, ctx, () => renderPagamenti(root, ctx));
+        }));
+      }
+    }
+    draw();
+  }
+
+  window.AS_FASE3 = { openRegistraPagamentoModal, renderPagamenti, renderMateriale, renderEconomia };
 })();

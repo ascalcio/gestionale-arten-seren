@@ -438,7 +438,7 @@ table.data-table td {
   font-size: 13px;
   font-weight: 700;
   box-shadow: var(--shadow);
-  z-index: 60;
+  z-index: 120;
   max-width: 92vw;
   text-align: center;
 }

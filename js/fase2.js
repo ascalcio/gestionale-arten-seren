@@ -701,7 +701,11 @@
       </div>` : ''}
     `;
 
-    const footerHtml = canWrite(ctx) ? `<button type="button" class="btn btn-secondary btn-sm" id="btnEditAtl">Modifica dati</button>` : '';
+    const footerHtml = canWrite(ctx)
+      ? `<button type="button" class="btn btn-secondary btn-sm" id="btnGenModuloPdf">Modulo PDF</button>
+         <button type="button" class="btn btn-secondary btn-sm" id="btnRegPagAtl">Registra Pagamento</button>
+         <button type="button" class="btn btn-primary btn-sm" id="btnEditAtl">Modifica dati</button>`
+      : '';
     const modal = U.openModal({ title: `${a.cognome} ${a.nome}`, subtitle: `${a.idAtleta} · ${a.categoria || 'Senza categoria'}`, bodyHtml, footerHtml, wide: true });
     if (!modal) return;
 
@@ -716,6 +720,30 @@
 
     const bEdit = U.$('btnEditAtl');
     if (bEdit) bEdit.addEventListener('click', () => { modal.close(); openIscrizioneModal(a, ctx, onChanged); });
+    const bModPdf = U.$('btnGenModuloPdf');
+    if (bModPdf) bModPdf.addEventListener('click', async () => {
+      if (ctx.mode !== 'LIVE') { U.toast('Modulo PDF disponibile in modalità LIVE.'); return; }
+      bModPdf.disabled = true; bModPdf.textContent = 'Genero PDF...';
+      const r = await window.AS_API.callApi('moduli.generaPdf', { idAtleta: a.idAtleta }, { timeoutMs: 45000 });
+      bModPdf.disabled = false; bModPdf.textContent = 'Modulo PDF';
+      if (!r.ok) { U.toast(r.error); return; }
+      U.toast(r.message);
+      if (r.data && r.data.linkDrive) window.open(r.data.linkDrive, '_blank', 'noopener');
+    });
+    const bPag = U.$('btnRegPagAtl');
+    if (bPag && window.AS_FASE3) bPag.addEventListener('click', () => {
+      modal.close();
+      const gRef = (a.genitoriContatti || [])[0];
+      const indGen = gRef && gRef.indirizzo ? [gRef.indirizzo, gRef.cap, gRef.comune].filter(Boolean).join(' ') : residenzaStr;
+      window.AS_FASE3.openRegistraPagamentoModal({
+        idAtleta: a.idAtleta, idIscrizione: a.idIscrizione, nomeAtleta: a.nomeCompleto,
+        importoSuggerito: a.residuoFamiglia > 0 ? a.residuoFamiglia : a.importoDovutoFamiglia,
+        intestatario: minor && gRef ? gRef.nomeCompleto : a.nomeCompleto,
+        cfIntestatario: minor && gRef ? gRef.codiceFiscale : a.codiceFiscale,
+        indirizzoIntestatario: minor ? indGen : residenzaStr,
+        email: minor && gRef ? gRef.email : a.email
+      }, ctx, onChanged);
+    });
     const bVis = U.$('btnQuickVisita');
     if (bVis) bVis.addEventListener('click', () => { modal.close(); openVisitaModal(a, ctx, onChanged); });
     const bUp = U.$('btnUploadDoc');

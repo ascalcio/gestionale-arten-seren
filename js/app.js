@@ -111,6 +111,8 @@
     ];
     if (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA') {
       items.push({ id: 'genitori', label: 'Famiglie', fullLabel: 'Famiglie & Genitori', icon: ICONS.users });
+      items.push({ id: 'economia', label: 'Ricevute', fullLabel: 'Ricevute & Tesoreria', icon: ICONS.calc });
+      items.push({ id: 'materiale', label: 'Kit', fullLabel: 'Materiale & Listino', icon: ICONS.shield });
       items.push({ id: 'simulatore', label: 'Quote', fullLabel: 'Quote, Fratelli & Borsa', icon: ICONS.calc });
     }
     if (ruolo === 'DIREZIONE' || ruolo === 'MISTER') {
@@ -222,6 +224,8 @@
     if (viewId === 'atleti' && window.AS_FASE2) return window.AS_FASE2.renderAtleti(root, f2Ctx);
     if (viewId === 'visite' && window.AS_FASE2) return window.AS_FASE2.renderVisite(root, f2Ctx);
     if (viewId === 'genitori' && window.AS_FASE2) return window.AS_FASE2.renderGenitori(root, f2Ctx);
+    if (viewId === 'economia' && window.AS_FASE3) return window.AS_FASE3.renderEconomia(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
+    if (viewId === 'materiale' && window.AS_FASE3) return window.AS_FASE3.renderMateriale(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'simulatore') return renderSimulatore(root);
     if (viewId === 'campo') return renderCampoRoadmap(root);
     if (viewId === 'utenti') return renderUtenti(root);
@@ -290,7 +294,7 @@
       <div class="card card-accent mt-16">
         <div class="flex between" style="flex-wrap:wrap;gap:8px;">
           <div>
-            <h2 class="card-title">Fase 2 attiva — Anagrafiche, Visite &amp; Famiglie</h2>
+            <h2 class="card-title">Fase 3 attiva — Ricevute PDF, Materiale &amp; Tesoreria</h2>
             <p class="muted" style="margin:0;font-size:13.5px;">${esc(accessSummary)}</p>
           </div>
           <span class="badge badge-ok">RBAC attivo</span>

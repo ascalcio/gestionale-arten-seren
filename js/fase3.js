@@ -10,7 +10,7 @@
   const TIPI_RIC_UI = {
     ISCRIZIONE_SOCIETA: {
       label: 'Iscrizione alla società (Quota stagionale)',
-      causaleDefault: (st) => `Quota iscrizione societaria stagione ${st}`,
+      causaleDefault: (st) => `Quota iscrizione corso dilettantistico di Calcio – stagione ${st}`,
       norma: 'Art. 148 c.3 TUIR / D.Lgs. 36/2021 · Fuori campo IVA · Detraibile 19% (5-18 anni) se tracciabile.'
     },
     TORNEO_ATTIVITA: {
@@ -61,6 +61,7 @@
             <option value="BONIFICO">Bonifico bancario</option>
             <option value="POS">POS / Carta</option>
             <option value="SATISPAY">Satispay</option>
+            <option value="ASSEGNO">Assegno bancario</option>
             <option value="CONTANTI">Contanti (non tracciabile)</option>
           </select>
         </div>

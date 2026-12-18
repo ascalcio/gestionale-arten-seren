@@ -693,6 +693,7 @@
             ${modPdf && modPdf.linkDrive ? `<a href="${U.esc(modPdf.linkDrive)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri ultimo PDF su Drive</a>` : ''}
             ${modFirmato && modFirmato.linkDrive ? `<a href="${U.esc(modFirmato.linkDrive)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri Modulo Firmato</a>` : ''}
           </div>
+          <div id="modStatusBox" class="hidden mt-12"></div>
           <div id="modPreviewArea" class="hidden mt-12">
             <div class="flex gap-8 mb-12" style="flex-wrap:wrap;">
               <button type="button" class="btn btn-primary btn-sm" id="btnPrintMod">Stampa Modulo</button>
@@ -763,25 +764,49 @@
     if (bEdit) bEdit.addEventListener('click', () => { modal.close(); openIscrizioneModal(a, ctx, onChanged); });
     let lastGeneratedModDocId = '';
     async function runGeneratePreviewModulo() {
-      if (ctx.mode !== 'LIVE') { U.toast('Anteprima e PDF disponibili in modalità LIVE.'); return; }
+      const stBox = U.$('modStatusBox');
+      const showStatus = (cls, html) => {
+        if (!stBox) return;
+        stBox.className = `alert ${cls} mt-12`;
+        stBox.innerHTML = html;
+      };
+      if (ctx.mode !== 'LIVE') {
+        showStatus('alert-warn', 'Anteprima e PDF disponibili solo in modalità LIVE.');
+        U.toast('Anteprima e PDF disponibili in modalità LIVE.');
+        return;
+      }
       const btn = U.$('btnGenPreviewMod');
       if (btn) { btn.disabled = true; btn.textContent = 'Genero anteprima e PDF...'; }
-      const r = await window.AS_API.callApi('moduli.generaPdf', { idAtleta: a.idAtleta }, { timeoutMs: 45000 });
-      if (btn) { btn.disabled = false; btn.textContent = 'Genera & Anteprima Modulo'; }
-      if (!r.ok) { U.toast(r.error || 'Errore generazione modulo.'); return; }
-      U.toast(r.message || 'Modulo generato.');
-      const d = r.data || {};
-      lastGeneratedModDocId = d.idDocumento || '';
-      const area = U.$('modPreviewArea');
-      const frame = U.$('modPreviewFrame');
-      const lnk = U.$('lnkDriveMod');
-      if (area && frame && d.htmlPreview) {
-        frame.srcdoc = d.htmlPreview;
-        area.classList.remove('hidden');
-      }
-      if (lnk && d.linkDrive) {
-        lnk.href = d.linkDrive;
-        lnk.classList.remove('hidden');
+      showStatus('alert-info', 'Generazione modulo PDF e anteprima in corso (attendi qualche secondo)...');
+      try {
+        const r = await window.AS_API.callApi('moduli.generaPdf', { idAtleta: a.idAtleta }, { timeoutMs: 45000 });
+        if (btn) { btn.disabled = false; btn.textContent = 'Genera & Anteprima Modulo'; }
+        if (!r || !r.ok) {
+          const errMsg = (r && r.error) ? r.error : 'Errore sconosciuto nella generazione del modulo.';
+          showStatus('alert-err', `<strong>Errore:</strong> ${U.esc(errMsg)}`);
+          U.toast(errMsg);
+          return;
+        }
+        const d = r.data || {};
+        lastGeneratedModDocId = d.idDocumento || '';
+        const area = U.$('modPreviewArea');
+        const frame = U.$('modPreviewFrame');
+        const lnk = U.$('lnkDriveMod');
+        if (lnk && d.linkDrive) {
+          lnk.href = d.linkDrive;
+          lnk.classList.remove('hidden');
+        }
+        if (area && frame && d.htmlPreview) {
+          frame.srcdoc = d.htmlPreview;
+          area.classList.remove('hidden');
+          showStatus('alert-ok', U.esc(r.message || 'Modulo generato e salvato in sospeso su Drive.'));
+        } else {
+          showStatus('alert-warn', `PDF salvato su Drive, ma l'anteprima HTML non è arrivata dal server. Pubblica una <strong>Nuova versione</strong> su Google Apps Script (Distribuisci &rarr; Gestisci distribuzioni &rarr; matita &rarr; Nuova versione).${d.linkDrive ? ` <a href="${U.esc(d.linkDrive)}" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline;font-weight:700;">Apri comunque il PDF su Drive</a>` : ''}`);
+        }
+        U.toast(r.message || 'Modulo generato.');
+      } catch (err) {
+        if (btn) { btn.disabled = false; btn.textContent = 'Genera & Anteprima Modulo'; }
+        showStatus('alert-err', `<strong>Errore imprevisto:</strong> ${U.esc(err.message || String(err))}`);
       }
     }
 

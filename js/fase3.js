@@ -10,7 +10,7 @@
   const TIPI_RIC_UI = {
     ISCRIZIONE_SOCIETA: {
       label: 'Iscrizione alla società (Quota stagionale)',
-      causaleDefault: (st) => `Quota iscrizione corso dilettantistico di Calcio – stagione ${st}`,
+      causaleDefault: (st) => `Quota iscrizione stagione ${st}`,
       norma: 'Art. 148 c.3 TUIR / D.Lgs. 36/2021 · Fuori campo IVA · Detraibile 19% (5-18 anni) se tracciabile.'
     },
     TORNEO_ATTIVITA: {
@@ -50,6 +50,10 @@
         <div>
           <label class="label-sm">Data pagamento</label>
           <input type="date" class="input input-sm" id="pData" value="${U.todayIsoLocal()}">
+        </div>
+        <div>
+          <label class="label-sm">Data emissione ricevuta</label>
+          <input type="date" class="input input-sm" id="pDataEmissione" value="${U.todayIsoLocal()}">
         </div>
         <div>
           <label class="label-sm">Importo pagato (€) *</label>
@@ -136,6 +140,7 @@
         idOrdine: o.idOrdine || '',
         tipoRicevuta: tipo,
         dataPagamento: U.$('pData').value,
+        dataEmissione: U.$('pDataEmissione').value,
         importoPagato: imp,
         metodoPagamento: met,
         intestatario: intest,

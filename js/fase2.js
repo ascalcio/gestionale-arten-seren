@@ -183,28 +183,31 @@
           ${filtrati.length === 0 ? '<div class="muted">Nessun atleta trovato.</div>' : `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Atleta</th><th>Categoria</th><th>Contatto</th><th>Visita</th><th>Tesseramento</th></tr></thead>
+              <thead><tr><th>Atleta</th><th>Categoria</th><th>Da sistemare</th><th>Visita</th><th>Azioni</th></tr></thead>
               <tbody>
                 ${filtrati.map((a) => {
                   const minor = a.minorenne !== undefined ? a.minorenne : U.isMinorenne(a.dataNascita);
                   const g0 = (a.genitoriContatti || [])[0];
                   const tel = minor ? (g0 ? g0.telefono : a.telefono) : a.telefono;
                   const waUrl = U.makeWhatsAppUrl(tel, `Ciao, messaggio da ASD Arten Seren Calcio riguardo a ${a.nome} ${a.cognome}.`);
+                  const alertBadges = [];
+                  if (a.statoVisita === 'SCADUTA' || a.statoVisita === 'MANCANTE') alertBadges.push('<span class="badge badge-err">Visita KO</span>');
+                  else if (a.statoVisita === 'IN_SCADENZA') alertBadges.push('<span class="badge badge-warn">Visita in scad.</span>');
+                  if (!isMister(ctx) && Number(a.residuoFamiglia || 0) > 0) alertBadges.push(`<span class="badge badge-orange">Da pagare ${U.euro(a.residuoFamiglia)}</span>`);
+                  if (a.statoTesseramento === 'DA_TESSERARE' || a.statoTesseramento === 'IN_CORSO') alertBadges.push('<span class="badge badge-warn">Da tesserare</span>');
+                  if (!alertBadges.length) alertBadges.push('<span class="badge badge-ok">Tutto OK</span>');
+
                   return `
                   <tr class="click-row" data-open-atl="${U.esc(a.idAtleta)}">
                     <td>
                       <strong>${U.esc(a.cognome)} ${U.esc(a.nome)}</strong>
-                      <div class="muted" style="font-size:11.5px;">${U.fmtDataIta(a.dataNascita)} · ${minor ? 'Minorenne' : 'Maggiorenne'}${a.tagliaAbbigliamento ? ' · Taglia ' + U.esc(a.tagliaAbbigliamento) : ''}</div>
+                      <div class="muted" style="font-size:11.5px;">${U.fmtDataIta(a.dataNascita)} · ${tel ? U.esc(tel) : 'Nessun tel.'} ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="badge badge-ok" style="text-decoration:none;" onclick="event.stopPropagation()">WA</a>` : ''}</div>
                     </td>
                     <td><span class="badge badge-orange">${U.esc(a.categoria || '—')}</span></td>
-                    <td>
-                      ${tel ? `<span>${U.esc(tel)}</span>` : '<span class="muted">—</span>'}
-                      ${waUrl ? ` <a href="${waUrl}" target="_blank" rel="noopener" class="badge badge-ok" style="text-decoration:none;" onclick="event.stopPropagation()">WA</a>` : ''}
-                    </td>
+                    <td><div class="flex gap-8" style="flex-wrap:wrap;">${alertBadges.join('')}</div></td>
                     <td>${U.badgeVisitaHtml(a.statoVisita, a.scadenzaVisita)}</td>
                     <td>
-                      ${U.badgeTessHtml(a.statoTesseramento)}
-                      ${a.enteTesseramento ? `<div class="muted" style="font-size:10.5px;margin-top:2px;">${U.esc(a.enteTesseramento)}</div>` : ''}
+                      <button type="button" class="btn btn-secondary btn-sm" data-open-atl-btn="${U.esc(a.idAtleta)}">Apri scheda</button>
                     </td>
                   </tr>`;
                 }).join('')}
@@ -218,7 +221,8 @@
       inp.addEventListener('input', () => { filterState.q = inp.value; draw(); });
       root.querySelectorAll('[data-f-cat]').forEach((b) => b.addEventListener('click', () => { filterState.cat = b.dataset.fCat; draw(); }));
       root.querySelectorAll('[data-f-vis]').forEach((b) => b.addEventListener('click', () => { filterState.vis = b.dataset.fVis; draw(); }));
-      root.querySelectorAll('[data-open-atl]').forEach((tr) => tr.addEventListener('click', () => {
+      root.querySelectorAll('[data-open-atl], [data-open-atl-btn]').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); const idA = el.dataset.openAtl || el.dataset.openAtlBtn; const a = atleti.find((x) => x.idAtleta === idA); if (a) openAtletaDetailModal(a, ctx, () => renderAtleti(root, ctx)); }));
+      if (false) root.querySelectorAll('[data-open-atl]').forEach((tr) => tr.addEventListener('click', () => {
         const a = atleti.find((x) => x.idAtleta === tr.dataset.openAtl);
         if (a) openAtletaDetailModal(a, ctx, () => renderAtleti(root, ctx));
       }));
@@ -652,8 +656,9 @@
     const bodyHtml = `
       <div class="subtabs">
         <button type="button" class="subtab active" data-tab="ana">Anagrafica</button>
-        <button type="button" class="subtab" data-tab="vis">Visite</button>
-        ${!isMister(ctx) ? `<button type="button" class="subtab" data-tab="doc">Documenti Drive (${docs.length})</button>` : ''}
+        ${!isMister(ctx) ? `<button type="button" class="subtab" data-tab="mod">Modulo Iscrizione</button>` : ''}
+        <button type="button" class="subtab" data-tab="vis">Visita Medica</button>
+        ${!isMister(ctx) ? `<button type="button" class="subtab" data-tab="doc">Documenti (${docs.length})</button>` : ''}
       </div>
 
       <div id="tabAna" class="tab-pane">
@@ -669,6 +674,42 @@
         ${!isMister(ctx) ? `<div class="sum-line"><span>Quota dovuta famiglia</span><strong class="mono">${U.euro(a.importoDovutoFamiglia || 0)}</strong></div>` : ''}
         ${(detail.fratelli && detail.fratelli.length) ? `<div class="alert alert-info mt-8">Fratelli collegati: ${detail.fratelli.map((f) => U.esc(f.nomeCompleto)).join(', ')}</div>` : ''}
       </div>
+
+            ${!isMister(ctx) ? (() => {
+        const modFirmato = docs.find((d) => d.tipoDocumento === 'MODULO_ISCRIZIONE_FIRMATO');
+        const modPdf = docs.find((d) => d.tipoDocumento === 'MODULO_ISCRIZIONE_PDF');
+        const modStatoBadge = modFirmato
+          ? '<span class="badge badge-ok">Firmato e archiviato</span>'
+          : modPdf
+          ? '<span class="badge badge-warn">In sospeso (in attesa firma)</span>'
+          : '<span class="badge badge-err">Da generare</span>';
+        const gRef = (a.genitoriContatti || [])[0];
+        const emailSug = minor && gRef ? (gRef.email || '') : (a.email || '');
+        return `
+        <div id="tabMod" class="tab-pane hidden">
+          <div class="sum-line"><span>Stato modulo iscrizione</span>${modStatoBadge}</div>
+          <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
+            ${canWrite(ctx) ? `<button type="button" class="btn btn-primary btn-sm" id="btnGenPreviewMod">Genera &amp; Anteprima Modulo</button>` : ''}
+            ${modPdf && modPdf.linkDrive ? `<a href="${U.esc(modPdf.linkDrive)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri ultimo PDF su Drive</a>` : ''}
+            ${modFirmato && modFirmato.linkDrive ? `<a href="${U.esc(modFirmato.linkDrive)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri Modulo Firmato</a>` : ''}
+          </div>
+          <div id="modPreviewArea" class="hidden mt-12">
+            <div class="flex gap-8 mb-12" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnPrintMod">Stampa Modulo</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnEmailMod" data-mail-sug="${U.esc(emailSug)}">Invia via Email al genitore</button>
+              <a href="#" target="_blank" rel="noopener" class="btn btn-secondary btn-sm hidden" id="lnkDriveMod">Apri PDF Drive</a>
+              <span class="badge badge-warn" style="align-self:center;">Salvato in sospeso su Drive</span>
+            </div>
+            <iframe id="modPreviewFrame" style="width:100%;height:380px;border:1px solid var(--border);border-radius:10px;background:#fff;"></iframe>
+          </div>
+          ${canWrite(ctx) ? `
+          <div class="upload-box mt-12">
+            <label class="label-sm"><strong>Chiudi pratica:</strong> carica il modulo firmato (PDF o foto)</label>
+            <input type="file" id="modSignedFileInp" accept="image/jpeg,image/png,image/webp,application/pdf" class="input input-sm">
+            <button type="button" class="btn btn-primary btn-sm" id="btnUploadSignedMod">Salva Modulo Firmato</button>
+          </div>` : ''}
+        </div>`;
+      })() : ''}
 
       <div id="tabVis" class="tab-pane hidden">
         <div class="sum-line"><span>Stato attuale</span>${U.badgeVisitaHtml(a.statoVisita, a.scadenzaVisita)}</div>
@@ -714,21 +755,87 @@
         modal.body.querySelectorAll('[data-tab]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         modal.body.querySelectorAll('.tab-pane').forEach((p) => p.classList.add('hidden'));
-        U.$({ ana: 'tabAna', vis: 'tabVis', doc: 'tabDoc' }[btn.dataset.tab]).classList.remove('hidden');
+        U.$({ ana: 'tabAna', mod: 'tabMod', vis: 'tabVis', doc: 'tabDoc' }[btn.dataset.tab]).classList.remove('hidden');
       });
     });
 
     const bEdit = U.$('btnEditAtl');
     if (bEdit) bEdit.addEventListener('click', () => { modal.close(); openIscrizioneModal(a, ctx, onChanged); });
-    const bModPdf = U.$('btnGenModuloPdf');
-    if (bModPdf) bModPdf.addEventListener('click', async () => {
-      if (ctx.mode !== 'LIVE') { U.toast('Modulo PDF disponibile in modalità LIVE.'); return; }
-      bModPdf.disabled = true; bModPdf.textContent = 'Genero PDF...';
+    let lastGeneratedModDocId = '';
+    async function runGeneratePreviewModulo() {
+      if (ctx.mode !== 'LIVE') { U.toast('Anteprima e PDF disponibili in modalità LIVE.'); return; }
+      const btn = U.$('btnGenPreviewMod');
+      if (btn) { btn.disabled = true; btn.textContent = 'Genero anteprima e PDF...'; }
       const r = await window.AS_API.callApi('moduli.generaPdf', { idAtleta: a.idAtleta }, { timeoutMs: 45000 });
-      bModPdf.disabled = false; bModPdf.textContent = 'Modulo PDF';
-      if (!r.ok) { U.toast(r.error); return; }
-      U.toast(r.message);
-      if (r.data && r.data.linkDrive) window.open(r.data.linkDrive, '_blank', 'noopener');
+      if (btn) { btn.disabled = false; btn.textContent = 'Genera & Anteprima Modulo'; }
+      if (!r.ok) { U.toast(r.error || 'Errore generazione modulo.'); return; }
+      U.toast(r.message || 'Modulo generato.');
+      const d = r.data || {};
+      lastGeneratedModDocId = d.idDocumento || '';
+      const area = U.$('modPreviewArea');
+      const frame = U.$('modPreviewFrame');
+      const lnk = U.$('lnkDriveMod');
+      if (area && frame && d.htmlPreview) {
+        frame.srcdoc = d.htmlPreview;
+        area.classList.remove('hidden');
+      }
+      if (lnk && d.linkDrive) {
+        lnk.href = d.linkDrive;
+        lnk.classList.remove('hidden');
+      }
+    }
+
+    const bModPdf = U.$('btnGenModuloPdf');
+    if (bModPdf) bModPdf.addEventListener('click', () => {
+      const modTabBtn = modal.body.querySelector('[data-tab="mod"]');
+      if (modTabBtn) modTabBtn.click();
+      runGeneratePreviewModulo();
+    });
+
+    const bGenPrev = U.$('btnGenPreviewMod');
+    if (bGenPrev) bGenPrev.addEventListener('click', runGeneratePreviewModulo);
+
+    const bPrintMod = U.$('btnPrintMod');
+    if (bPrintMod) bPrintMod.addEventListener('click', () => {
+      const frame = U.$('modPreviewFrame');
+      if (frame && frame.contentWindow) {
+        frame.contentWindow.focus();
+        frame.contentWindow.print();
+      }
+    });
+
+    const bEmailMod = U.$('btnEmailMod');
+    if (bEmailMod) bEmailMod.addEventListener('click', async () => {
+      if (!lastGeneratedModDocId) { U.toast('Genera prima il modulo.'); return; }
+      const to = prompt('Inserisci l\'email del genitore/atleta a cui inviare il modulo PDF:', bEmailMod.dataset.mailSug || '');
+      if (!to) return;
+      bEmailMod.disabled = true; bEmailMod.textContent = 'Invio in corso...';
+      const r = await window.AS_API.callApi('moduli.inviaEmail', { idDocumento: lastGeneratedModDocId, email: to });
+      bEmailMod.disabled = false; bEmailMod.textContent = 'Invia via Email al genitore';
+      U.toast(r.ok ? r.message : r.error);
+    });
+
+    const bUpSigned = U.$('btnUploadSignedMod');
+    if (bUpSigned) bUpSigned.addEventListener('click', async () => {
+      const inp = U.$('modSignedFileInp');
+      if (!inp.files || !inp.files.length) { U.toast('Seleziona il PDF o la foto del modulo firmato.'); return; }
+      bUpSigned.disabled = true; bUpSigned.textContent = 'Caricamento...';
+      try {
+        const [fileObj] = await U.prepareAttachmentFiles(inp.files);
+        if (ctx.mode === 'LIVE') {
+          const res = await window.AS_API.callApi('documenti.upload', {
+            idAtleta: a.idAtleta, tipoDocumento: 'MODULO_ISCRIZIONE_FIRMATO',
+            fileName: fileObj.fileName, mimeType: fileObj.mimeType, base64Data: fileObj.base64Data
+          });
+          if (!res.ok) { U.toast(res.error); bUpSigned.disabled = false; bUpSigned.textContent = 'Salva Modulo Firmato'; return; }
+          U.toast('Modulo firmato salvato su Drive privato!');
+        }
+        modal.close();
+        if (onChanged) onChanged();
+      } catch (err) {
+        U.toast(err.message);
+        bUpSigned.disabled = false; bUpSigned.textContent = 'Salva Modulo Firmato';
+      }
     });
     const bPag = U.$('btnRegPagAtl');
     if (bPag && window.AS_FASE3) bPag.addEventListener('click', () => {

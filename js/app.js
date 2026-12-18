@@ -111,7 +111,8 @@
     ];
     if (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA') {
       items.push({ id: 'genitori', label: 'Famiglie', fullLabel: 'Famiglie & Genitori', icon: ICONS.users });
-      items.push({ id: 'economia', label: 'Ricevute', fullLabel: 'Ricevute & Tesoreria', icon: ICONS.calc });
+      items.push({ id: 'pagamenti', label: 'Pagamenti', fullLabel: 'Pagamenti & Incassi', icon: ICONS.calc });
+      items.push({ id: 'economia', label: 'Ricevute', fullLabel: 'Ricevute & Tesoreria', icon: ICONS.shield });
       items.push({ id: 'materiale', label: 'Kit', fullLabel: 'Materiale & Listino', icon: ICONS.shield });
       items.push({ id: 'simulatore', label: 'Quote', fullLabel: 'Quote, Fratelli & Borsa', icon: ICONS.calc });
     }
@@ -224,6 +225,7 @@
     if (viewId === 'atleti' && window.AS_FASE2) return window.AS_FASE2.renderAtleti(root, f2Ctx);
     if (viewId === 'visite' && window.AS_FASE2) return window.AS_FASE2.renderVisite(root, f2Ctx);
     if (viewId === 'genitori' && window.AS_FASE2) return window.AS_FASE2.renderGenitori(root, f2Ctx);
+    if (viewId === 'pagamenti' && window.AS_FASE3) return window.AS_FASE3.renderPagamenti(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'economia' && window.AS_FASE3) return window.AS_FASE3.renderEconomia(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'materiale' && window.AS_FASE3) return window.AS_FASE3.renderMateriale(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'simulatore') return renderSimulatore(root);
@@ -289,7 +291,7 @@
         <div class="kpi" data-go="atleti" style="cursor:pointer;"><div class="kpi-label">Tesserati FIGC / AICS</div><div class="kpi-val" style="color:var(--ok);">${k.tesseratiCount || 0}</div><div class="kpi-sub">${k.iscrizioniAttese || 0} ancora da tesserare</div></div>
         <div class="kpi" data-go="visite" style="cursor:pointer;border-color:rgba(239,68,68,0.55);"><div class="kpi-label">Visite scadute / assenti</div><div class="kpi-val" style="color:var(--err);">${visScadAss}</div><div class="kpi-sub">${k.visite.scadute} scadute · ${k.visite.mancanti} assenti</div></div>
         <div class="kpi" data-go="visite" style="cursor:pointer;border-color:rgba(245,158,11,0.45);"><div class="kpi-label">Visite in scadenza (&lt;30gg)</div><div class="kpi-val" style="color:var(--warn);">${k.visite.inScadenza}</div><div class="kpi-sub">${k.visite.valide} visite valide</div></div>
-        <div class="kpi" data-go="economia" style="cursor:pointer;"><div class="kpi-label">Iscrizioni da pagare</div><div class="kpi-val orange">${k.iscrizioniDaPagare || 0}</div><div class="kpi-sub">Clicca per elenco pagamenti</div></div>
+        <div class="kpi" data-go="pagamenti" style="cursor:pointer;"><div class="kpi-label">Iscrizioni da pagare</div><div class="kpi-val orange">${k.iscrizioniDaPagare || 0}</div><div class="kpi-sub">Clicca per elenco pagamenti</div></div>
         <div class="kpi" data-go="materiale" style="cursor:pointer;"><div class="kpi-label">Materiale da consegnare</div><div class="kpi-val">${k.materialeDaConsegnare || 0}</div><div class="kpi-sub">Ordini aperti (soci + esterni)</div></div>
         <div class="kpi" data-go="materiale" style="cursor:pointer;"><div class="kpi-label">Materiale da pagare</div><div class="kpi-val" style="color:var(--warn);">${k.materialeDaPagare || 0}</div><div class="kpi-sub">Ordini con residuo aperto</div></div>
       `;

@@ -8,7 +8,7 @@
  */
 window.APP_CONFIG = {
   API_URL: '',
-  APP_VERSION: '2.3.0-fase3.5',
+  APP_VERSION: '2.4.0-fase3.6',
   SOCIETA_NOME: 'ASD ARTEN SEREN CALCIO',
   STAGIONE_DEFAULT: '2026/2027'
 };

@@ -114,7 +114,7 @@
     if (st === 'VALIDA') return `<span class="badge badge-ok"><span class="dot dot-ok"></span>Valida${dStr}</span>`;
     if (st === 'IN_SCADENZA') return `<span class="badge badge-warn"><span class="dot dot-warn"></span>In scad.${dStr}</span>`;
     if (st === 'SCADUTA') return `<span class="badge badge-err"><span class="dot dot-err"></span>Scaduta${dStr}</span>`;
-    return `<span class="badge badge-muted"><span class="dot dot-muted"></span>Mancante</span>`;
+    return `<span class="badge badge-err"><span class="dot dot-err"></span>Assente</span>`;
   }
 
   function badgeTessHtml(stato) {

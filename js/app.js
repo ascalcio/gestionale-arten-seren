@@ -1,0 +1,810 @@
+/**
+ * App shell PWA — Fase 1 (ASD Arten Seren Calcio).
+ * Include: Login sicuro, menu dinamico per ruolo (DIREZIONE / SEGRETERIA / MISTER),
+ * Dashboard live, Simulatore Sconto Fratelli & Borsa Solidale (esempio reale verificabile),
+ * Gestione Utenti/PIN & Config/Audit (solo DIREZIONE) e guida installazione telefono.
+ */
+(function () {
+  const ICONS = {
+    home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+    calc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="3" width="16" height="18" rx="2"/><line x1="8" y1="7" x2="16" y2="7"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="16" r="1"/><circle cx="15" cy="16" r="1"/></svg>',
+    users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="3.5"/><path d="M2 20c0-3.5 3-6 7-6s7 2.5 7 6"/><circle cx="17" cy="9" r="2.5"/><path d="M18.5 14.5c2 .6 3.5 2.2 3.5 4.5"/></svg>',
+    field: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="14" rx="2"/><line x1="12" y1="5" x2="12" y2="19"/><circle cx="12" cy="12" r="2.5"/></svg>',
+    shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3.5v5.5c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6.5L12 3z"/></svg>',
+    user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>'
+  };
+
+  const CATEGORIE_FALLBACK = [
+    { categoria: 'BABY SCHOOL', quotaStandard: 25, quotaPrimaIscrizione: 25, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'PICCOLI AMICI', quotaStandard: 50, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'PRIMI CALCI', quotaStandard: 250, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'PULCINI', quotaStandard: 250, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'ESORDIENTI', quotaStandard: 250, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'GIOVANISSIMI', quotaStandard: 350, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'ALLIEVI', quotaStandard: 350, quotaPrimaIscrizione: 50, quotaMetaStagione: 0, scontoFratelliPerc: 50 },
+    { categoria: 'PRIMA SQUADRA', quotaStandard: 0, quotaPrimaIscrizione: 0, quotaMetaStagione: 0, scontoFratelliPerc: 0 }
+  ];
+
+  const MATERIALE_FALLBACK = [
+    { id: 'KIT-000001', nome: 'KIT START ABBIGLIAMENTO COMPLETO', prezzo: 120, gratuitoPrimaSquadra: true },
+    { id: 'ART-000013', nome: 'SCALDA COLLO', prezzo: 15, gratuitoPrimaSquadra: false }
+  ];
+
+  const state = {
+    mode: 'LIVE', // 'LIVE' o 'DEMO'
+    user: null,
+    perms: null,
+    activeView: 'dashboard',
+    categorie: CATEGORIE_FALLBACK,
+    stagioneAttiva: window.APP_CONFIG.STAGIONE_DEFAULT || '2026/2027',
+    simFratelli: [
+      { ref: 'FR-1', nome: 'Fratello A (esempio)', categoria: 'GIOVANISSIMI', tipoQuota: 'STANDARD', borsaSolidaleAttiva: false, borsaSolidaleModalita: 'TOTALE', borsaSolidaleImporto: 0 },
+      { ref: 'FR-2', nome: 'Fratello B (esempio)', categoria: 'PULCINI', tipoQuota: 'STANDARD', borsaSolidaleAttiva: false, borsaSolidaleModalita: 'TOTALE', borsaSolidaleImporto: 0 }
+    ],
+    simMat: { idVoce: 'KIT-000001', categoria: 'PULCINI', quantita: 1, borsaSolidaleAttiva: false, borsaSolidaleModalita: 'TOTALE', borsaSolidaleImporto: 0 }
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function euro(n) {
+    const v = Number(n || 0);
+    return v.toLocaleString('it-IT', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+  }
+
+  function esc(str) {
+    return String(str === undefined || str === null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function toast(msg) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+  }
+
+  function buildPerms(ruolo) {
+    return {
+      vediTotaliEconomici: ruolo === 'DIREZIONE',
+      vediTesoreria: ruolo === 'DIREZIONE',
+      modificaPrezziListino: ruolo === 'DIREZIONE',
+      annullaRicevute: ruolo === 'DIREZIONE',
+      gestisciUtentiConfig: ruolo === 'DIREZIONE',
+      gestisciAudit: ruolo === 'DIREZIONE',
+      gestisciAnagraficaIscrizioni: ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA',
+      applicaScontiEBorsa: ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA',
+      gestisciOrdiniMateriale: ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA',
+      creaInviaModificaRicevute: ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA',
+      vediAllenamentiECampi: ruolo === 'DIREZIONE' || ruolo === 'MISTER',
+      approvaRichiesteCampo: ruolo === 'DIREZIONE'
+    };
+  }
+
+  function updateBanner() {
+    const b = $('statusBanner');
+    if (!navigator.onLine) {
+      b.textContent = 'Sei offline — visualizzi la shell locale della PWA';
+      b.classList.add('offline');
+      b.classList.remove('hidden');
+      return;
+    }
+    b.classList.remove('offline');
+    if (!window.AS_API.isLiveMode()) {
+      b.textContent = 'Modalità anteprima locale (dati fittizi) — collega API_URL in js/config.js per il database reale';
+      b.classList.remove('hidden');
+    } else {
+      b.classList.add('hidden');
+    }
+  }
+
+  function getMenuForRole(ruolo) {
+    const items = [{ id: 'dashboard', label: 'Home', fullLabel: 'Dashboard', icon: ICONS.home }];
+    if (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA') {
+      items.push({ id: 'simulatore', label: 'Quote', fullLabel: 'Quote, Fratelli & Borsa', icon: ICONS.calc });
+    }
+    if (ruolo === 'DIREZIONE' || ruolo === 'MISTER') {
+      items.push({ id: 'campo', label: 'Campo', fullLabel: 'Allenamenti & Campi (Fase 2)', icon: ICONS.field });
+    }
+    if (ruolo === 'DIREZIONE') {
+      items.push({ id: 'utenti', label: 'Utenti', fullLabel: 'Utenti, Ruoli & PIN', icon: ICONS.users });
+      items.push({ id: 'sistema', label: 'Sistema', fullLabel: 'Config & Audit Log', icon: ICONS.shield });
+    } else {
+      items.push({ id: 'roadmap', label: 'Moduli', fullLabel: 'Prossimi Moduli', icon: ICONS.shield });
+    }
+    items.push({ id: 'profilo', label: 'Profilo', fullLabel: 'Profilo & Installa App', icon: ICONS.user });
+    return items;
+  }
+
+  function renderNav() {
+    const items = getMenuForRole(state.user.ruolo);
+    const sideHtml = items.map((it) =>
+      `<button type="button" class="side-btn ${state.activeView === it.id ? 'active' : ''}" data-view="${it.id}">${it.icon}<span>${esc(it.fullLabel)}</span></button>`
+    ).join('');
+    $('sideNav').innerHTML = sideHtml;
+
+    const bottomItems = items.slice(0, 5);
+    const bottomHtml = bottomItems.map((it) =>
+      `<button type="button" class="bnav-btn ${state.activeView === it.id ? 'active' : ''}" data-view="${it.id}">${it.icon}<span>${esc(it.label)}</span></button>`
+    ).join('');
+    $('bottomNav').innerHTML = bottomHtml;
+
+    document.querySelectorAll('[data-view]').forEach((btn) => {
+      btn.addEventListener('click', () => navigate(btn.dataset.view));
+    });
+  }
+
+  function enterApp(user, perms, mode) {
+    state.user = user;
+    state.perms = perms || buildPerms(user.ruolo);
+    state.mode = mode;
+    state.activeView = 'dashboard';
+
+    $('loginScreen').classList.add('hidden');
+    $('appShell').classList.remove('hidden');
+    $('sideRoleTag').textContent = user.qualifica || user.ruolo;
+    $('topbarRoleBadge').textContent = user.ruolo === 'DIREZIONE' && user.qualifica.includes('TECNIC') ? 'DIREZIONE / DT' : user.ruolo;
+
+    renderNav();
+    navigate('dashboard');
+  }
+
+  function exitApp() {
+    if (state.mode === 'LIVE') {
+      window.AS_API.callApi('auth.logout', {});
+      window.AS_API.clearSession();
+    }
+    state.user = null;
+    state.perms = null;
+    $('appShell').classList.add('hidden');
+    $('loginScreen').classList.remove('hidden');
+    $('loginPin').value = '';
+    $('loginError').classList.add('hidden');
+  }
+
+  async function navigate(viewId) {
+    state.activeView = viewId;
+    renderNav();
+    const menu = getMenuForRole(state.user.ruolo);
+    const cur = menu.find((m) => m.id === viewId);
+    $('topbarTitle').textContent = cur ? cur.fullLabel : 'Dashboard';
+    $('topbarMeta').textContent = `Stagione ${state.stagioneAttiva} · ${state.user.nomeCompleto}`;
+
+    const root = $('viewRoot');
+    root.innerHTML = '<div class="card muted">Caricamento...</div>';
+
+    if (viewId === 'dashboard') return renderDashboard(root);
+    if (viewId === 'simulatore') return renderSimulatore(root);
+    if (viewId === 'campo') return renderCampoRoadmap(root);
+    if (viewId === 'utenti') return renderUtenti(root);
+    if (viewId === 'sistema') return renderSistema(root);
+    if (viewId === 'roadmap') return renderRoadmapRuolo(root);
+    if (viewId === 'profilo') return renderProfilo(root);
+  }
+
+  // ---------------- DASHBOARD ----------------
+  async function renderDashboard(root) {
+    let data = null;
+    if (state.mode === 'LIVE') {
+      const res = await window.AS_API.callApi('dashboard.get', {});
+      if (!res.ok) {
+        if (res.code === 'UNAUTHORIZED') { exitApp(); toast('Sessione scaduta.'); return; }
+        root.innerHTML = `<div class="alert alert-err">${esc(res.error)}</div>`;
+        return;
+      }
+      data = res.data;
+      state.stagioneAttiva = data.stagioneAttiva || state.stagioneAttiva;
+      $('topbarMeta').textContent = `Stagione ${state.stagioneAttiva} · ${state.user.nomeCompleto}`;
+    } else {
+      data = mockDashboard(state.user.ruolo);
+    }
+
+    const k = data.kpi;
+    let kpiCards = '';
+
+    if (state.user.ruolo === 'MISTER') {
+      kpiCards = `
+        <div class="kpi"><div class="kpi-label">Atleti rosa</div><div class="kpi-val">${k.atletiSquadra}</div><div class="kpi-sub">${esc((state.user.categorie || []).join(' · ') || 'Categorie assegnate')}</div></div>
+        <div class="kpi"><div class="kpi-label">Visite valide</div><div class="kpi-val" style="color:var(--ok);">${k.visite.valide}</div><div class="kpi-sub">Semaforo idoneità</div></div>
+        <div class="kpi"><div class="kpi-label">Visite attenzione</div><div class="kpi-val" style="color:var(--warn);">${k.visite.inScadenza + k.visite.scadute}</div><div class="kpi-sub">${k.visite.scadute} scadute · ${k.visite.inScadenza} in scad.</div></div>
+        <div class="kpi"><div class="kpi-label">Sedute mese</div><div class="kpi-val orange">${k.seduteMese}</div><div class="kpi-sub">${k.prenotazioniOggi} prenotazioni campo oggi</div></div>
+      `;
+    } else if (state.user.ruolo === 'SEGRETERIA') {
+      kpiCards = `
+        <div class="kpi"><div class="kpi-label">Atleti attivi</div><div class="kpi-val">${k.atletiAttivi}</div><div class="kpi-sub">Anagrafiche in archivio</div></div>
+        <div class="kpi"><div class="kpi-label">Da tesserare</div><div class="kpi-val orange">${k.iscrizioniAttese}</div><div class="kpi-sub">${k.moduliMancanti} moduli firmati mancanti</div></div>
+        <div class="kpi"><div class="kpi-label">Visite attenzione</div><div class="kpi-val" style="color:var(--warn);">${k.visite.inScadenza + k.visite.scadute}</div><div class="kpi-sub">${k.visite.scadute} scadute · ${k.visite.inScadenza} in scad.</div></div>
+        <div class="kpi"><div class="kpi-label">Ordini kit aperti</div><div class="kpi-val">${k.ordiniAperti}</div><div class="kpi-sub">Totali € nascosti alla Segreteria</div></div>
+      `;
+    } else {
+      const ec = k.economia || {};
+      kpiCards = `
+        <div class="kpi"><div class="kpi-label">Atleti attivi</div><div class="kpi-val">${k.atletiAttivi}</div><div class="kpi-sub">${k.iscrizioniAttese} tesseramenti in attesa</div></div>
+        <div class="kpi"><div class="kpi-label">Incassato stagione</div><div class="kpi-val" style="color:var(--ok);font-size:21px;">${euro(ec.incassatoStagione)}</div><div class="kpi-sub">Residuo famiglie: ${euro(ec.residuoFamiglie)}</div></div>
+        <div class="kpi"><div class="kpi-label">Borse Solidali</div><div class="kpi-val orange" style="font-size:21px;">${euro(ec.borseSolidaliErogate)}</div><div class="kpi-sub">Iscrizioni + materiale coperti</div></div>
+        <div class="kpi"><div class="kpi-label">Saldo Tesoreria</div><div class="kpi-val" style="font-size:21px;">${euro(ec.saldoTesoreria)}</div><div class="kpi-sub">${k.prenotazioniOggi} campo oggi · ${k.richiesteCampoAttese} richieste</div></div>
+      `;
+    }
+
+    const rasdWarn = (state.user.ruolo === 'DIREZIONE' && data.rasdConfigurato === false)
+      ? `<div class="alert alert-warn mt-12"><strong>Azione richiesta:</strong> il numero <strong>RASD</strong> non è ancora impostato in <em>Sistema &gt; Configurazione</em>. Inseriscilo prima di emettere ricevute ufficiali.</div>`
+      : '';
+
+    const accessSummary = state.user.ruolo === 'DIREZIONE'
+      ? 'Accesso completo (Direzione / DT): anagrafiche, quote, ricevute, tesoreria, utenti, allenamenti e campi.'
+      : state.user.ruolo === 'SEGRETERIA'
+      ? 'Accesso Segreteria: anagrafiche, iscrizioni, sconti fratelli/Borsa Solidale, materiale e invio/modifica ricevute. Bloccati: modifica prezzi listino, totali incassati, bilancio, allenamenti e campi.'
+      : 'Accesso Mister: elenco giocatori e contatti genitori delle proprie categorie (senza CF né pagamenti), semaforo visite, allenamenti e prenotazione campi.';
+
+    root.innerHTML = `
+      <div class="grid kpi-grid">${kpiCards}</div>
+      ${rasdWarn}
+      <div class="card card-accent mt-16">
+        <div class="flex between" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 class="card-title">Fase 1 attiva — Fondamenta &amp; Sicurezza</h2>
+            <p class="muted" style="margin:0;font-size:13.5px;">${esc(accessSummary)}</p>
+          </div>
+          <span class="badge badge-ok">RBAC attivo</span>
+        </div>
+        <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
+          ${(state.user.ruolo === 'DIREZIONE' || state.user.ruolo === 'SEGRETERIA')
+            ? `<button type="button" class="btn btn-primary btn-sm" id="dashGoSim">Apri Simulatore Quote</button>` : ''}
+          ${state.user.ruolo === 'DIREZIONE'
+            ? `<button type="button" class="btn btn-secondary btn-sm" id="dashGoUsers">Gestisci Utenti &amp; PIN</button>` : ''}
+          <button type="button" class="btn btn-secondary btn-sm" id="dashGoInstall">Installa su telefono</button>
+        </div>
+      </div>
+
+      <div class="card mt-12">
+        <h3 class="card-title">Stato avanzamento moduli</h3>
+        <div class="grid cols-2 mt-8">
+          <div class="row-item">
+            <div class="flex between"><strong>Fase 1 · DB 22 fogli + Login + PWA</strong><span class="badge badge-ok">Pronta</span></div>
+            <span class="muted" style="font-size:12.5px;">PIN hashati SHA-256, sessioni revocabili, permessi lato server e motore sconto fratelli/Borsa Solidale.</span>
+          </div>
+          <div class="row-item">
+            <div class="flex between"><strong>Fase 2 · Area Campo (Mister)</strong><span class="badge badge-muted">Prossima</span></div>
+            <span class="muted" style="font-size:12.5px;">Appello rapido, sedute 4 fasi FIGC, statistiche affidabilità, convocabili e campi Rasai/Arten (8 blocchi).</span>
+          </div>
+          <div class="row-item">
+            <div class="flex between"><strong>Fase 3 · Segreteria Core</strong><span class="badge badge-muted">In coda</span></div>
+            <span class="muted" style="font-size:12.5px;">Anagrafica deduplicata genitori, iscrizione guidata con rilevazione fratelli, upload foto moduli e visite mediche.</span>
+          </div>
+          <div class="row-item">
+            <div class="flex between"><strong>Fase 4 · Ricevute PDF &amp; Economia</strong><span class="badge badge-muted">In coda</span></div>
+            <span class="muted" style="font-size:12.5px;">Ricevute Standard/Erogazioni, modifica con audit log, abbigliamento, tesoreria Direzione e WhatsApp 1-clic.</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const bSim = $('dashGoSim');
+    if (bSim) bSim.addEventListener('click', () => navigate('simulatore'));
+    const bUsr = $('dashGoUsers');
+    if (bUsr) bUsr.addEventListener('click', () => navigate('utenti'));
+    $('dashGoInstall').addEventListener('click', () => navigate('profilo'));
+  }
+
+  function mockDashboard(ruolo) {
+    if (ruolo === 'MISTER') {
+      return { stagioneAttiva: '2026/2027', kpi: { atletiSquadra: 14, visite: { valide: 11, inScadenza: 2, scadute: 1 }, seduteMese: 6, prenotazioniOggi: 2 } };
+    }
+    const base = { atletiAttivi: 94, iscrizioniAttese: 8, moduliMancanti: 11, ordiniAperti: 15, visite: { valide: 79, inScadenza: 9, scadute: 6 } };
+    if (ruolo === 'SEGRETERIA') return { stagioneAttiva: '2026/2027', kpi: base };
+    return {
+      stagioneAttiva: '2026/2027',
+      rasdConfigurato: false,
+      kpi: Object.assign({}, base, {
+        prenotazioniOggi: 3,
+        richiesteCampoAttese: 2,
+        economia: { incassatoStagione: 14250, residuoFamiglie: 2875, borseSolidaliErogate: 740, saldoTesoreria: 18420 }
+      })
+    };
+  }
+
+  // ---------------- SIMULATORE SCONTO FRATELLI & BORSA SOLIDALE ----------------
+  function calcFamigliaLocal(fratelli) {
+    const items = fratelli.map((f, idx) => {
+      const cat = state.categorie.find((c) => c.categoria === f.categoria) || state.categorie[3];
+      const base = f.tipoQuota === 'PRIMA_ISCRIZIONE' ? Number(cat.quotaPrimaIscrizione)
+        : f.tipoQuota === 'GRATUITA' ? 0
+        : Number(cat.quotaStandard);
+      const perc = Number(cat.scontoFratelliPerc || 0);
+      const elig = f.tipoQuota !== 'PRIMA_ISCRIZIONE' && f.tipoQuota !== 'GRATUITA' && base > 0 && perc > 0;
+      return Object.assign({}, f, { idx, base, perc, elig });
+    });
+
+    const idonei = items.filter((x) => x.elig);
+    let targetIdx = -1;
+    let alertTre = false;
+    if (idonei.length >= 2) {
+      const ord = idonei.slice().sort((a, b) => a.base !== b.base ? a.base - b.base : b.idx - a.idx);
+      targetIdx = ord[0].idx;
+      if (idonei.length >= 3) alertTre = true;
+    }
+
+    let totBase = 0, totSc = 0, totBorsa = 0, totDov = 0;
+    const righe = items.map((it) => {
+      const sc = it.idx === targetIdx ? Math.round((it.base * it.perc / 100) * 100) / 100 : 0;
+      const dopoSc = Math.max(0, Math.round((it.base - sc) * 100) / 100);
+      const borsa = it.borsaSolidaleAttiva
+        ? (it.borsaSolidaleModalita === 'PARZIALE' ? Math.min(dopoSc, Math.max(0, Number(it.borsaSolidaleImporto || 0))) : dopoSc)
+        : 0;
+      const dov = Math.max(0, Math.round((dopoSc - borsa) * 100) / 100);
+      totBase += it.base; totSc += sc; totBorsa += borsa; totDov += dov;
+      return Object.assign({}, it, { sconto: sc, dopoSc, borsa, dovuto: dov });
+    });
+
+    return { righe, alertTre, totBase, totSc, totBorsa, totDov };
+  }
+
+  function renderSimulatore(root) {
+    const res = calcFamigliaLocal(state.simFratelli);
+    const matItem = MATERIALE_FALLBACK.find((m) => m.id === state.simMat.idVoce) || MATERIALE_FALLBACK[0];
+    const subMat = matItem.prezzo * Math.max(1, Number(state.simMat.quantita || 1));
+    const gratPS = state.simMat.categoria === 'PRIMA SQUADRA' && matItem.gratuitoPrimaSquadra;
+    const borsaMat = !gratPS && state.simMat.borsaSolidaleAttiva
+      ? (state.simMat.borsaSolidaleModalita === 'PARZIALE' ? Math.min(subMat, Math.max(0, Number(state.simMat.borsaSolidaleImporto || 0))) : subMat)
+      : 0;
+    const dovMat = gratPS ? 0 : Math.max(0, subMat - borsaMat);
+
+    const catOptions = (selected) => state.categorie.map((c) =>
+      `<option value="${esc(c.categoria)}" ${c.categoria === selected ? 'selected' : ''}>${esc(c.categoria)} (${euro(c.quotaStandard)})</option>`
+    ).join('');
+
+    const rowsHtml = state.simFratelli.map((f, idx) => {
+      const r = res.righe[idx];
+      const badge = r.tipoQuota === 'PRIMA_ISCRIZIONE'
+        ? '<span class="badge badge-muted">No sconto (Prima iscr.)</span>'
+        : r.sconto > 0
+        ? `<span class="badge badge-orange">Sconto -${r.perc}%</span>`
+        : '<span class="badge badge-muted">Quota piena</span>';
+
+      return `
+        <div class="sim-row">
+          <div class="flex between" style="flex-wrap:wrap;gap:6px;">
+            <div class="flex gap-8" style="align-items:center;">
+              <strong>${esc(f.nome)}</strong>${badge}
+            </div>
+            ${state.simFratelli.length > 1 ? `<button type="button" class="btn btn-danger btn-sm" data-rm-fr="${idx}">Rimuovi</button>` : ''}
+          </div>
+          <div class="grid cols-2">
+            <div>
+              <label class="muted" style="font-size:12px;">Categoria</label>
+              <select class="select" data-fr-cat="${idx}">${catOptions(f.categoria)}</select>
+            </div>
+            <div>
+              <label class="muted" style="font-size:12px;">Tipo quota</label>
+              <select class="select" data-fr-tipo="${idx}">
+                <option value="STANDARD" ${f.tipoQuota === 'STANDARD' ? 'selected' : ''}>Quota Standard</option>
+                <option value="PRIMA_ISCRIZIONE" ${f.tipoQuota === 'PRIMA_ISCRIZIONE' ? 'selected' : ''}>Prima Iscrizione (no sconto fratelli)</option>
+                <option value="GRATUITA" ${f.tipoQuota === 'GRATUITA' ? 'selected' : ''}>Gratuita</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex between" style="flex-wrap:wrap;gap:10px;align-items:center;">
+            <label class="toggle-pill">
+              <input type="checkbox" data-fr-borsa="${idx}" ${f.borsaSolidaleAttiva ? 'checked' : ''}>
+              <span>Borsa Solidale (azzera iscrizione)</span>
+            </label>
+            <div class="mono" style="font-size:13.5px;">
+              Base: <strong>${euro(r.base)}</strong> · Sconto: <strong class="orange">-${euro(r.sconto)}</strong>
+              ${r.borsa > 0 ? ` · Borsa: <strong style="color:var(--ok);">-${euro(r.borsa)}</strong>` : ''}
+              → <strong>${euro(r.dovuto)}</strong>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    root.innerHTML = `
+      <div class="card">
+        <div class="flex between" style="flex-wrap:wrap;gap:8px;">
+          <div>
+            <h2 class="card-title">Regola Sconto Fratelli &amp; Borsa Solidale</h2>
+            <p class="muted" style="margin:0;font-size:13px;">
+              Nessuno sconto su <strong>Prima Iscrizione</strong>. Tra fratelli idonei, lo sconto (50%) va <strong>solo alla quota più bassa</strong>. La Borsa Solidale si applica dopo lo sconto e non genera ricevuta fiscale di pagamento.
+            </p>
+          </div>
+          <div class="flex gap-8">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnInvertiOrdine">Inverti ordine</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAddFr">+ Fratello</button>
+          </div>
+        </div>
+
+        <div class="grid mt-12">${rowsHtml}</div>
+
+        ${res.alertTre ? `<div class="alert alert-warn mt-12"><strong>3+ fratelli idonei:</strong> lo sconto è stato assegnato automaticamente alla sola quota più bassa. In produzione verrà segnalato per verifica Direzione.</div>` : ''}
+
+        <div class="result-summary mt-12">
+          <div class="sum-line"><span>Totale quote base</span><span class="mono">${euro(res.totBase)}</span></div>
+          <div class="sum-line"><span>Sconto fratelli applicato</span><span class="mono orange">-${euro(res.totSc)}</span></div>
+          <div class="sum-line"><span>Copertura Borsa Solidale</span><span class="mono" style="color:var(--ok);">-${euro(res.totBorsa)}</span></div>
+          <div class="sum-line total"><span>Totale dovuto famiglia</span><span class="mono">${euro(res.totDov)}</span></div>
+        </div>
+      </div>
+
+      <div class="card mt-12">
+        <h3 class="card-title">Simulazione Materiale / Kit (Borsa Solidale separata)</h3>
+        <div class="grid cols-2 mt-8">
+          <div>
+            <label class="muted" style="font-size:12px;">Articolo / Kit (prezzi in sola lettura per Segreteria)</label>
+            <select class="select" id="simMatVoce">
+              ${MATERIALE_FALLBACK.map((m) => `<option value="${m.id}" ${m.id === state.simMat.idVoce ? 'selected' : ''}>${esc(m.nome)} (${euro(m.prezzo)})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="muted" style="font-size:12px;">Categoria atleta</label>
+            <select class="select" id="simMatCat">
+              ${state.categorie.map((c) => `<option value="${esc(c.categoria)}" ${c.categoria === state.simMat.categoria ? 'selected' : ''}>${esc(c.categoria)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+        <div class="flex between mt-12" style="flex-wrap:wrap;gap:10px;align-items:center;">
+          <label class="toggle-pill">
+            <input type="checkbox" id="simMatBorsa" ${state.simMat.borsaSolidaleAttiva ? 'checked' : ''} ${gratPS ? 'disabled' : ''}>
+            <span>Borsa Solidale Materiale</span>
+          </label>
+          <div class="mono">
+            ${gratPS
+              ? '<span class="badge badge-ok">Gratuito Prima Squadra (non consuma fondo solidale)</span>'
+              : `Subtotale ${euro(subMat)} ${borsaMat > 0 ? `· Borsa -${euro(borsaMat)}` : ''} → <strong>${euro(dovMat)}</strong>`}
+          </div>
+        </div>
+      </div>
+    `;
+
+    $('btnAddFr').addEventListener('click', () => {
+      const n = state.simFratelli.length + 1;
+      state.simFratelli.push({ ref: `FR-${n}`, nome: `Fratello ${String.fromCharCode(64 + n)}`, categoria: 'PULCINI', tipoQuota: 'STANDARD', borsaSolidaleAttiva: false, borsaSolidaleModalita: 'TOTALE', borsaSolidaleImporto: 0 });
+      renderSimulatore(root);
+    });
+    $('btnInvertiOrdine').addEventListener('click', () => {
+      state.simFratelli.reverse();
+      renderSimulatore(root);
+      toast('Ordine inserimento invertito: lo sconto resta sempre sulla quota più bassa.');
+    });
+    root.querySelectorAll('[data-rm-fr]').forEach((b) => {
+      b.addEventListener('click', () => {
+        state.simFratelli.splice(Number(b.dataset.rmFr), 1);
+        renderSimulatore(root);
+      });
+    });
+    root.querySelectorAll('[data-fr-cat]').forEach((s) => {
+      s.addEventListener('change', () => {
+        state.simFratelli[Number(s.dataset.frCat)].categoria = s.value;
+        renderSimulatore(root);
+      });
+    });
+    root.querySelectorAll('[data-fr-tipo]').forEach((s) => {
+      s.addEventListener('change', () => {
+        state.simFratelli[Number(s.dataset.frTipo)].tipoQuota = s.value;
+        renderSimulatore(root);
+      });
+    });
+    root.querySelectorAll('[data-fr-borsa]').forEach((c) => {
+      c.addEventListener('change', () => {
+        state.simFratelli[Number(c.dataset.frBorsa)].borsaSolidaleAttiva = c.checked;
+        renderSimulatore(root);
+      });
+    });
+    $('simMatVoce').addEventListener('change', (e) => { state.simMat.idVoce = e.target.value; renderSimulatore(root); });
+    $('simMatCat').addEventListener('change', (e) => { state.simMat.categoria = e.target.value; renderSimulatore(root); });
+    $('simMatBorsa').addEventListener('change', (e) => { state.simMat.borsaSolidaleAttiva = e.target.checked; renderSimulatore(root); });
+  }
+
+  // ---------------- UTENTI, RUOLI & PIN (SOLO DIREZIONE) ----------------
+  async function renderUtenti(root) {
+    let utenti = [];
+    if (state.mode === 'LIVE') {
+      const res = await window.AS_API.callApi('utenti.list', {});
+      if (!res.ok) { root.innerHTML = `<div class="alert alert-err">${esc(res.error)}</div>`; return; }
+      utenti = res.data;
+    } else {
+      utenti = [
+        { id: 'USR-0001', email: 'direzione@esempio.it', cognome: 'ROSSI', nome: 'MARIO', ruolo: 'DIREZIONE', qualifica: 'DIRETTORE TECNICO', categoria1: '', stato: 'ATTIVO', pinImpostato: true },
+        { id: 'USR-0002', email: 'segreteria@esempio.it', cognome: 'BIANCHI', nome: 'ANNA', ruolo: 'SEGRETERIA', qualifica: 'SEGRETERIA', categoria1: '', stato: 'ATTIVO', pinImpostato: true },
+        { id: 'USR-0003', email: 'mister@esempio.it', cognome: 'VERDI', nome: 'LUCA', ruolo: 'MISTER', qualifica: 'ALLENATORE', categoria1: 'PULCINI', stato: 'ATTIVO', pinImpostato: true }
+      ];
+    }
+
+    const catOpt = [''].concat(state.categorie.map((c) => c.categoria)).map((c) =>
+      `<option value="${esc(c)}">${c || '— Nessuna —'}</option>`
+    ).join('');
+
+    root.innerHTML = `
+      <div class="card">
+        <h2 class="card-title">Nuovo utente</h2>
+        <form id="newUserForm" class="grid cols-2 mt-8">
+          <div><label class="muted" style="font-size:12px;">Email</label><input class="input" id="uEmail" type="email" required></div>
+          <div><label class="muted" style="font-size:12px;">PIN iniziale (min. 6 cifre)</label><input class="input" id="uPin" type="password" inputmode="numeric" minlength="6" required></div>
+          <div><label class="muted" style="font-size:12px;">Cognome</label><input class="input" id="uCognome" required></div>
+          <div><label class="muted" style="font-size:12px;">Nome</label><input class="input" id="uNome" required></div>
+          <div>
+            <label class="muted" style="font-size:12px;">Ruolo</label>
+            <select class="select" id="uRuolo">
+              <option value="MISTER">MISTER</option>
+              <option value="SEGRETERIA">SEGRETERIA</option>
+              <option value="DIREZIONE">DIREZIONE (include DT)</option>
+            </select>
+          </div>
+          <div><label class="muted" style="font-size:12px;">Qualifica</label><input class="input" id="uQualifica" placeholder="es. ALLENATORE / DIRETTORE TECNICO"></div>
+          <div><label class="muted" style="font-size:12px;">Categoria 1 (Mister)</label><select class="select" id="uCat1">${catOpt}</select></div>
+          <div><label class="muted" style="font-size:12px;">Categoria 2 (opzionale)</label><select class="select" id="uCat2">${catOpt}</select></div>
+          <div style="grid-column:1 / -1;">
+            <button type="submit" class="btn btn-primary btn-sm">Crea utente</button>
+          </div>
+        </form>
+      </div>
+
+      <div class="card mt-12">
+        <h3 class="card-title">Elenco utenti attivi (${utenti.length})</h3>
+        <div class="table-wrap mt-8">
+          <table class="data-table">
+            <thead><tr><th>Utente</th><th>Ruolo</th><th>Categorie</th><th>Stato</th><th>Azioni</th></tr></thead>
+            <tbody>
+              ${utenti.map((u) => `
+                <tr>
+                  <td><strong>${esc(u.cognome)} ${esc(u.nome)}</strong><br><span class="muted" style="font-size:11.5px;">${esc(u.email)} · ${esc(u.id)}</span></td>
+                  <td><span class="badge badge-orange">${esc(u.ruolo)}</span><br><span class="muted" style="font-size:11px;">${esc(u.qualifica || '')}</span></td>
+                  <td>${esc([u.categoria1, u.categoria2].filter(Boolean).join(', ') || '—')}</td>
+                  <td><span class="badge ${u.stato === 'ATTIVO' ? 'badge-ok' : 'badge-err'}">${esc(u.stato)}</span></td>
+                  <td>
+                    <button type="button" class="btn btn-secondary btn-sm" data-reset-pin="${esc(u.id)}">Reset PIN</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    $('newUserForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.mode !== 'LIVE') { toast('Modalità anteprima: collega API_URL per salvare utenti reali.'); return; }
+      const res = await window.AS_API.callApi('utenti.save', {
+        email: $('uEmail').value,
+        pin: $('uPin').value,
+        cognome: $('uCognome').value,
+        nome: $('uNome').value,
+        ruolo: $('uRuolo').value,
+        qualifica: $('uQualifica').value,
+        categoria1: $('uCat1').value,
+        categoria2: $('uCat2').value
+      });
+      if (!res.ok) { toast(res.error); return; }
+      toast('Utente creato.');
+      renderUtenti(root);
+    });
+
+    root.querySelectorAll('[data-reset-pin]').forEach((b) => {
+      b.addEventListener('click', async () => {
+        const nuovoPin = prompt('Inserisci il nuovo PIN numerico (minimo 6 cifre):');
+        if (!nuovoPin) return;
+        if (state.mode !== 'LIVE') { toast('Modalità anteprima: reset PIN simulato.'); return; }
+        const res = await window.AS_API.callApi('utenti.resetPin', { idUtente: b.dataset.resetPin, nuovoPin });
+        toast(res.ok ? res.message : res.error);
+      });
+    });
+  }
+
+  // ---------------- CONFIG & AUDIT LOG (SOLO DIREZIONE) ----------------
+  async function renderSistema(root) {
+    let cfg = [], logs = [];
+    if (state.mode === 'LIVE') {
+      const [cRes, lRes] = await Promise.all([
+        window.AS_API.callApi('config.getAdmin', {}),
+        window.AS_API.callApi('audit.list', { limit: 30 })
+      ]);
+      if (cRes.ok) cfg = cRes.data;
+      if (lRes.ok) logs = lRes.data;
+    } else {
+      cfg = [
+        { chiave: 'STAGIONE_ATTIVA', valore: '2026/2027', descrizione: 'Stagione corrente' },
+        { chiave: 'SOCIETA_RASD', valore: 'DA_INSERIRE', descrizione: 'Numero iscrizione Registro RASD' },
+        { chiave: 'SCONTO_FRATELLI_MODALITA', valore: 'SOLO_PIU_BASSO', descrizione: 'Applica sconto solo alla quota piu bassa' }
+      ];
+      logs = [{ dataOra: new Date().toISOString(), nomeUtente: 'DEMO', ruolo: 'DIREZIONE', azione: 'PREVIEW', entita: 'SISTEMA', idRiferimento: 'FASE1' }];
+    }
+
+    const rasdVal = (cfg.find((x) => x.chiave === 'SOCIETA_RASD') || {}).valore || '';
+    const stagVal = (cfg.find((x) => x.chiave === 'STAGIONE_ATTIVA') || {}).valore || '2026/2027';
+
+    root.innerHTML = `
+      <div class="card">
+        <h2 class="card-title">Configurazione societaria</h2>
+        <form id="cfgForm" class="grid cols-2 mt-8">
+          <div><label class="muted" style="font-size:12px;">Stagione attiva</label><input class="input" id="cfgStag" value="${esc(stagVal)}"></div>
+          <div><label class="muted" style="font-size:12px;">Numero iscrizione RASD</label><input class="input" id="cfgRasd" value="${esc(rasdVal)}"></div>
+          <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-sm">Salva configurazione</button></div>
+        </form>
+      </div>
+
+      <div class="card mt-12">
+        <h3 class="card-title">Audit Log (ultimi movimenti sensibili)</h3>
+        <div class="table-wrap mt-8">
+          <table class="data-table">
+            <thead><tr><th>Data/Ora</th><th>Utente</th><th>Azione</th><th>Entità</th></tr></thead>
+            <tbody>
+              ${logs.map((l) => `
+                <tr>
+                  <td class="mono">${esc(String(l.dataOra).replace('T', ' ').slice(0, 16))}</td>
+                  <td>${esc(l.nomeUtente)}<br><span class="muted" style="font-size:11px;">${esc(l.ruolo)}</span></td>
+                  <td><span class="badge badge-muted">${esc(l.azione)}</span></td>
+                  <td>${esc(l.entita)} · ${esc(l.idRiferimento)}</td>
+                </tr>
+              `).join('') || '<tr><td colspan="4" class="muted">Nessun evento registrato.</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    $('cfgForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.mode !== 'LIVE') { toast('Modalità anteprima: collega API_URL per salvare.'); return; }
+      const res = await window.AS_API.callApi('config.update', {
+        items: [
+          { chiave: 'STAGIONE_ATTIVA', valore: $('cfgStag').value },
+          { chiave: 'SOCIETA_RASD', valore: $('cfgRasd').value }
+        ]
+      });
+      toast(res.ok ? res.message : res.error);
+      if (res.ok) renderSistema(root);
+    });
+  }
+
+  function renderCampoRoadmap(root) {
+    root.innerHTML = `
+      <div class="card card-accent">
+        <h2 class="card-title">Area Campo &amp; Allenamenti (in arrivo in Fase 2)</h2>
+        <p class="muted" style="margin:0;font-size:13.5px;">
+          Questo modulo è visibile esclusivamente a <strong>DIREZIONE / DT</strong> e <strong>MISTER</strong> (bloccato alla Segreteria).
+        </p>
+        <div class="grid cols-2 mt-12">
+          <div class="row-item"><strong>Appello presenze rapido</strong><span class="muted" style="font-size:12.5px;">Solo categorie assegnate + fuori quota convocabili, con semaforo visita (senza PDF né CF).</span></div>
+          <div class="row-item"><strong>Sedute 4 fasi FIGC</strong><span class="muted" style="font-size:12.5px;">Attivazione, analitica, situazionale e partita confrontate coi target metodologici per età.</span></div>
+          <div class="row-item"><strong>Campo Rasai &amp; Campo Arten</strong><span class="muted" style="font-size:12.5px;">Griglia touch a 8 riquadri, ricorrenze mensili e richieste scambio spazio.</span></div>
+          <div class="row-item"><strong>Elenco giocatori &amp; genitori</strong><span class="muted" style="font-size:12.5px;">Contatti telefonici/emergenze/ritiro in sola lettura (zero importi, zero sconti, zero Borsa Solidale).</span></div>
+        </div>
+      </div>
+    `;
+  }
+
+  function renderRoadmapRuolo(root) {
+    root.innerHTML = `
+      <div class="card card-accent">
+        <h2 class="card-title">Prossimi moduli abilitati per il tuo profilo</h2>
+        <p class="muted" style="margin:0;font-size:13.5px;">
+          Profilo attuale: <strong>${esc(state.user.ruolo)}</strong>. In Fase 3 e Fase 4 saranno sbloccati qui anagrafiche, iscrizioni, visite mediche, materiale, invio e modifica ricevute.
+        </p>
+        <div class="alert alert-info mt-12">
+          Nota sicurezza: modifica prezzi di listino, totali incassati societari, bilancio/tesoreria, annullamenti ricevute e gestione utenti restano riservati alla sola <strong>Direzione</strong>.
+        </div>
+      </div>
+    `;
+  }
+
+  function renderProfilo(root) {
+    root.innerHTML = `
+      <div class="card">
+        <h2 class="card-title">Il tuo profilo</h2>
+        <div class="sum-line"><span>Nome</span><strong>${esc(state.user.nomeCompleto)}</strong></div>
+        <div class="sum-line"><span>Ruolo</span><span class="badge badge-orange">${esc(state.user.ruolo)}</span></div>
+        <div class="sum-line"><span>Qualifica</span><span>${esc(state.user.qualifica || '—')}</span></div>
+        <div class="sum-line"><span>Email</span><span>${esc(state.user.email)}</span></div>
+      </div>
+
+      <div class="card mt-12">
+        <h3 class="card-title">Installa come App sul telefono (0 €)</h3>
+        <div class="grid cols-2 mt-8">
+          <div class="row-item">
+            <strong>Android (Chrome)</strong>
+            <span class="muted" style="font-size:13px;">Apri il link HTTPS dell'app, tocca i 3 puntini in alto a destra e seleziona <em>Installa app</em> oppure <em>Aggiungi a schermata Home</em>.</span>
+          </div>
+          <div class="row-item">
+            <strong>iPhone (Safari)</strong>
+            <span class="muted" style="font-size:13px;">Apri il link in Safari, tocca l'icona <em>Condividi</em> (quadrato con freccia) e scegli <em>Aggiungi alla schermata Home</em>.</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-12">
+        <h3 class="card-title">Cambia PIN personale</h3>
+        <form id="changePinForm" class="grid cols-2 mt-8">
+          <div><label class="muted" style="font-size:12px;">PIN attuale</label><input class="input" id="cpOld" type="password" inputmode="numeric" required></div>
+          <div><label class="muted" style="font-size:12px;">Nuovo PIN (min. 6 cifre)</label><input class="input" id="cpNew" type="password" inputmode="numeric" minlength="6" required></div>
+          <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-sm">Aggiorna PIN</button></div>
+        </form>
+        <button type="button" id="profLogoutBtn" class="btn btn-danger btn-full mt-12">Esci dall'account</button>
+      </div>
+    `;
+
+    $('changePinForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.mode !== 'LIVE') { toast('Modalità anteprima: collega API_URL per cambiare PIN.'); return; }
+      const res = await window.AS_API.callApi('auth.changeOwnPin', { vecchioPin: $('cpOld').value, nuovoPin: $('cpNew').value });
+      toast(res.ok ? res.message : res.error);
+      if (res.ok) $('changePinForm').reset();
+    });
+    $('profLogoutBtn').addEventListener('click', exitApp);
+  }
+
+  // ---------------- BOOTSTRAP ----------------
+  function init() {
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+    window.addEventListener('online', updateBanner);
+    window.addEventListener('offline', updateBanner);
+    updateBanner();
+
+    $('pinToggleBtn').addEventListener('click', () => {
+      const inp = $('loginPin');
+      const isPwd = inp.type === 'password';
+      inp.type = isPwd ? 'text' : 'password';
+      $('pinToggleBtn').textContent = isPwd ? 'NASCONDI' : 'MOSTRA';
+    });
+
+    $('sideLogoutBtn').addEventListener('click', exitApp);
+
+    if (!window.AS_API.isLiveMode()) {
+      $('demoBox').classList.remove('hidden');
+      document.querySelectorAll('[data-demo-role]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const r = b.dataset.demoRole;
+          const u = r === 'DIREZIONE'
+            ? { id: 'DEMO-1', email: 'direzione@demo.local', nomeCompleto: 'DIREZIONE DEMO', ruolo: 'DIREZIONE', qualifica: 'DIREZIONE / DT', categorie: [] }
+            : r === 'SEGRETERIA'
+            ? { id: 'DEMO-2', email: 'segreteria@demo.local', nomeCompleto: 'SEGRETERIA DEMO', ruolo: 'SEGRETERIA', qualifica: 'SEGRETERIA', categorie: [] }
+            : { id: 'DEMO-3', email: 'mister@demo.local', nomeCompleto: 'MISTER DEMO', ruolo: 'MISTER', qualifica: 'ALLENATORE', categorie: ['PULCINI'] };
+          enterApp(u, buildPerms(r), 'DEMO');
+        });
+      });
+    }
+
+    $('loginForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('loginError');
+      errEl.classList.add('hidden');
+      if (!window.AS_API.isLiveMode()) {
+        errEl.textContent = 'API_URL non ancora impostato in js/config.js. Usa uno dei pulsanti Anteprima qui sotto oppure completa il deploy.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      const btn = $('loginSubmitBtn');
+      btn.disabled = true;
+      btn.textContent = 'Accesso in corso...';
+      const res = await window.AS_API.callApi('auth.login', {
+        email: $('loginEmail').value.trim(),
+        pin: $('loginPin').value.trim()
+      });
+      btn.disabled = false;
+      btn.textContent = 'Accedi';
+
+      if (!res.ok) {
+        errEl.textContent = res.error || 'Accesso rifiutato.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+      window.AS_API.saveSession(res.token, res.user, res.permissions);
+      enterApp(res.user, res.permissions, 'LIVE');
+    });
+
+    // Ripristina sessione attiva se live
+    const saved = window.AS_API.getSession();
+    if (window.AS_API.isLiveMode() && saved) {
+      window.AS_API.callApi('auth.me', {}).then((res) => {
+        if (res.ok) {
+          enterApp(res.user, res.permissions, 'LIVE');
+        } else {
+          window.AS_API.clearSession();
+        }
+      });
+    }
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+})();

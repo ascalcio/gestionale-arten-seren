@@ -1,35 +1,95 @@
 /**
- * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v2.1.0-fase2)
+ * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v2.1.2-fase2)
  * ASD Arten Seren Calcio: Anagrafiche, Iscrizioni, Visite Mediche, Famiglie & Documenti Drive privati.
+ * Aggiornamento v2.1.2:
+ *  - Cittadinanza e Nazione di nascita (con supporto estero EE).
+ *  - Provenienza (Nuovo iscritto -> auto Prima Iscrizione; Confermato/Trasferimento -> auto Standard).
+ *  - Tesseramento FIGC/LND vs AICS (auto AICS sotto i 5 anni) + Matricola/N. Tessera se Tesserato.
+ *  - Genitori (1 o 2): indirizzo opzionale per ricevute + flag Autorizzato al ritiro & Contatto emergenza.
+ *  - Taglia abbigliamento + visita medica opzionale contestuale all'iscrizione.
+ *  - Sezione "Contatti atleta" nascosta automaticamente per i minorenni.
  */
 (function () {
   const U = window.AS_UTILS;
 
+  const COMUNI_AUTO = {
+    'FELTRE': { cap: '32032', prov: 'BL' },
+    'SEREN DEL GRAPPA': { cap: '32030', prov: 'BL' },
+    'FONZASO': { cap: '32030', prov: 'BL' },
+    'PEDAVENA': { cap: '32034', prov: 'BL' },
+    'ARSIE': { cap: '32030', prov: 'BL' },
+    'ARSIÈ': { cap: '32030', prov: 'BL' },
+    'LAMON': { cap: '32033', prov: 'BL' },
+    'SOVRAMONTE': { cap: '32030', prov: 'BL' },
+    'CESIOMAGGIORE': { cap: '32030', prov: 'BL' },
+    'SANTA GIUSTINA': { cap: '32035', prov: 'BL' },
+    'SAN GREGORIO NELLE ALPI': { cap: '32030', prov: 'BL' },
+    'SETTEVILLE': { cap: '32038', prov: 'BL' },
+    'QUERO VAS': { cap: '32038', prov: 'BL' },
+    'ALANO DI PIAVE': { cap: '32031', prov: 'BL' },
+    'BORGO VALBELLUNA': { cap: '32026', prov: 'BL' },
+    'MEL': { cap: '32026', prov: 'BL' },
+    'LENTIAI': { cap: '32026', prov: 'BL' },
+    'TRICHIANA': { cap: '32028', prov: 'BL' },
+    'SEDICO': { cap: '32036', prov: 'BL' },
+    'SOSPIROLO': { cap: '32037', prov: 'BL' },
+    'BELLUNO': { cap: '32100', prov: 'BL' },
+    'LIMANA': { cap: '32020', prov: 'BL' },
+    'PONTE NELLE ALPI': { cap: '32014', prov: 'BL' },
+    'LONGARONE': { cap: '32013', prov: 'BL' },
+    'AGORDO': { cap: '32021', prov: 'BL' },
+    'CORTINA D\'AMPEZZO': { cap: '32043', prov: 'BL' },
+    'PIEVE DI CADORE': { cap: '32044', prov: 'BL' },
+    'PRIMIERO SAN MARTINO DI CASTROZZA': { cap: '38054', prov: 'TN' },
+    'IMER': { cap: '38050', prov: 'TN' },
+    'MEZZANO': { cap: '38050', prov: 'TN' },
+    'CANAL SAN BOVO': { cap: '38050', prov: 'TN' },
+    'CASTELLO TESINO': { cap: '38053', prov: 'TN' },
+    'VALDOBBIADENE': { cap: '31049', prov: 'TV' },
+    'SEGUSINO': { cap: '31040', prov: 'TV' },
+    'PEDEROBBA': { cap: '31040', prov: 'TV' },
+    'MONTEBELLUNA': { cap: '31044', prov: 'TV' },
+    'TREVISO': { cap: '31100', prov: 'TV' },
+    'BASSANO DEL GRAPPA': { cap: '36061', prov: 'VI' },
+    'VALBRENTA': { cap: '36020', prov: 'VI' },
+    'CISMON DEL GRAPPA': { cap: '36020', prov: 'VI' },
+    'PADOVA': { cap: '35100', prov: 'PD' },
+    'VENEZIA': { cap: '30100', prov: 'VE' },
+    'VERONA': { cap: '37100', prov: 'VR' },
+    'VICENZA': { cap: '36100', prov: 'VI' },
+    'TRENTO': { cap: '38122', prov: 'TN' }
+  };
+
+  const COMUNI_DATALIST_HTML = Object.keys(COMUNI_AUTO)
+    .sort()
+    .map((c) => `<option value="${c}">`)
+    .join('');
+
+  const TAGLIE_LIST = ['', '4XS', '3XS', '2XS', 'XS', 'S', 'M', 'L', 'XL', 'XXL'];
+
   const DEMO_GENITORI = [
-    { idGenitore: 'GEN-000001', cognome: 'BELLINI', nome: 'MARCO', nomeCompleto: 'BELLINI MARCO', codiceFiscale: 'BLLMRC82A12D530X', telefono: '3331112233', email: 'marco.bellini@demo.local', parentela: 'PADRE' },
-    { idGenitore: 'GEN-000002', cognome: 'FONTANA', nome: 'ELENA', nomeCompleto: 'FONTANA ELENA', codiceFiscale: 'FNTLNE85C55D530Z', telefono: '3474445566', email: 'elena.fontana@demo.local', parentela: 'MADRE' }
+    { idGenitore: 'GEN-000001', cognome: 'BELLINI', nome: 'MARCO', nomeCompleto: 'BELLINI MARCO', codiceFiscale: 'BLLMRC82A12D530X', telefono: '3331112233', email: 'marco.bellini@demo.local', parentela: 'PADRE', autorizzatoRitiro: true, contattoEmergenza: true },
+    { idGenitore: 'GEN-000002', cognome: 'FONTANA', nome: 'ELENA', nomeCompleto: 'FONTANA ELENA', codiceFiscale: 'FNTLNE85C55D530Z', telefono: '3474445566', email: 'elena.fontana@demo.local', parentela: 'MADRE', autorizzatoRitiro: true, contattoEmergenza: true }
   ];
 
   const DEMO_ATLETI = [
     {
       idAtleta: 'ATL-000001', cognome: 'BELLINI', nome: 'TOMMASO', nomeCompleto: 'BELLINI TOMMASO',
-      dataNascita: '2016-04-12', sesso: 'M', minorenne: true, codiceFiscale: 'BLLTMS16D12D530A',
+      dataNascita: '2016-04-12', luogoNascita: 'FELTRE', provinciaNascita: 'BL', nazioneNascita: 'ITALIA', cittadinanza: 'ITALIANA',
+      indirizzo: 'VIA ROMA 12', comune: 'SEREN DEL GRAPPA', cap: '32030', provinciaResidenza: 'BL',
+      sesso: 'M', minorenne: true, codiceFiscale: 'BLLTMS16D12D530A', tagliaAbbigliamento: '2XS',
+      provenienza: 'CONFERMATO', enteTesseramento: 'FIGC/LND', matricolaFigc: '123456',
       categoria: 'PULCINI', statoTesseramento: 'TESSERATO', telefono: '', email: '',
       statoVisita: 'VALIDA', scadenzaVisita: '2027-06-30', tipoVisita: 'NON AGONISTICA',
       tipoQuota: 'STANDARD', quotaBase: 250, scontoFratelliImporto: 125, importoDovutoFamiglia: 125,
       genitoriContatti: [DEMO_GENITORI[0]], note: 'Fratello di Matteo (sconto 50% sulla quota più bassa).'
     },
     {
-      idAtleta: 'ATL-000002', cognome: 'BELLINI', nome: 'MATTEO', nomeCompleto: 'BELLINI MATTEO',
-      dataNascita: '2013-09-20', sesso: 'M', minorenne: true, codiceFiscale: 'BLLMTT13P20D530B',
-      categoria: 'GIOVANISSIMI', statoTesseramento: 'TESSERATO', telefono: '', email: '',
-      statoVisita: 'IN_SCADENZA', scadenzaVisita: '2027-01-10', tipoVisita: 'AGONISTICA',
-      tipoQuota: 'STANDARD', quotaBase: 350, scontoFratelliImporto: 0, importoDovutoFamiglia: 350,
-      genitoriContatti: [DEMO_GENITORI[0]], note: ''
-    },
-    {
-      idAtleta: 'ATL-000003', cognome: 'ZANELLA', nome: 'LUCA', nomeCompleto: 'ZANELLA LUCA',
-      dataNascita: '2004-06-15', sesso: 'M', minorenne: false, codiceFiscale: 'ZNLLCU04H15D530D',
+      idAtleta: 'ATL-000002', cognome: 'ZANELLA', nome: 'LUCA', nomeCompleto: 'ZANELLA LUCA',
+      dataNascita: '2004-06-15', luogoNascita: 'FELTRE', provinciaNascita: 'BL', nazioneNascita: 'ITALIA', cittadinanza: 'ITALIANA',
+      indirizzo: 'VIA GARIBALDI 5', comune: 'FELTRE', cap: '32032', provinciaResidenza: 'BL',
+      sesso: 'M', minorenne: false, codiceFiscale: 'ZNLLCU04H15D530D', tagliaAbbigliamento: 'L',
+      provenienza: 'CONFERMATO', enteTesseramento: 'FIGC/LND', matricolaFigc: '654321',
       categoria: 'PRIMA SQUADRA', statoTesseramento: 'TESSERATO', telefono: '3409998877', email: 'luca.zanella@demo.local',
       statoVisita: 'VALIDA', scadenzaVisita: '2027-08-15', tipoVisita: 'AGONISTICA',
       tipoQuota: 'GRATUITA', quotaBase: 0, scontoFratelliImporto: 0, importoDovutoFamiglia: 0,
@@ -87,7 +147,7 @@
         if (filterState.cat !== 'TUTTE' && a.categoria !== filterState.cat) return false;
         if (filterState.vis !== 'TUTTE' && a.statoVisita !== filterState.vis) return false;
         if (q) {
-          const hay = `${a.cognome} ${a.nome} ${a.categoria} ${a.codiceFiscale || ''}`.toLowerCase();
+          const hay = `${a.cognome} ${a.nome} ${a.categoria} ${a.codiceFiscale || ''} ${a.matricolaFigc || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -95,17 +155,19 @@
 
       const nVal = atleti.filter((a) => a.statoVisita === 'VALIDA').length;
       const nAtt = atleti.filter((a) => a.statoVisita === 'IN_SCADENZA' || a.statoVisita === 'SCADUTA').length;
+      const nDaTess = atleti.filter((a) => a.statoTesseramento === 'DA_TESSERARE' || a.statoTesseramento === 'IN_CORSO').length;
 
       root.innerHTML = `
         <div class="grid kpi-grid">
           <div class="kpi"><div class="kpi-label">Atleti</div><div class="kpi-val">${filtrati.length}</div><div class="kpi-sub">su ${atleti.length} totali</div></div>
+          <div class="kpi"><div class="kpi-label">Da tesserare</div><div class="kpi-val orange">${nDaTess}</div><div class="kpi-sub">FIGC / AICS in attesa</div></div>
           <div class="kpi"><div class="kpi-label">Visite valide</div><div class="kpi-val" style="color:var(--ok);">${nVal}</div><div class="kpi-sub">Idoneità attiva</div></div>
-          <div class="kpi"><div class="kpi-label">Da rinnovare</div><div class="kpi-val" style="color:var(--warn);">${nAtt}</div><div class="kpi-sub">Scadute o in scad.</div></div>
+          <div class="kpi"><div class="kpi-label">Visite attenzione</div><div class="kpi-val" style="color:var(--warn);">${nAtt}</div><div class="kpi-sub">Scadute o in scad.</div></div>
         </div>
 
         <div class="card mt-12">
           <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
-            <input type="search" id="atlSearch" class="input" style="max-width:340px;" placeholder="Cerca cognome, nome, categoria..." value="${U.esc(filterState.q)}">
+            <input type="search" id="atlSearch" class="input" style="max-width:340px;" placeholder="Cerca cognome, nome, categoria, matricola..." value="${U.esc(filterState.q)}">
             ${canWrite(ctx) ? `<button type="button" class="btn btn-primary btn-sm" id="btnNewAtleta">+ Nuova Iscrizione</button>` : ''}
           </div>
           <div class="chip-row mt-8">
@@ -121,7 +183,7 @@
           ${filtrati.length === 0 ? '<div class="muted">Nessun atleta trovato.</div>' : `
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Atleta</th><th>Categoria</th><th>Contatto</th><th>Visita</th><th>Stato</th></tr></thead>
+              <thead><tr><th>Atleta</th><th>Categoria</th><th>Contatto</th><th>Visita</th><th>Tesseramento</th></tr></thead>
               <tbody>
                 ${filtrati.map((a) => {
                   const minor = a.minorenne !== undefined ? a.minorenne : U.isMinorenne(a.dataNascita);
@@ -132,7 +194,7 @@
                   <tr class="click-row" data-open-atl="${U.esc(a.idAtleta)}">
                     <td>
                       <strong>${U.esc(a.cognome)} ${U.esc(a.nome)}</strong>
-                      <div class="muted" style="font-size:11.5px;">${U.fmtDataIta(a.dataNascita)} · ${minor ? 'Minorenne' : 'Maggiorenne'}</div>
+                      <div class="muted" style="font-size:11.5px;">${U.fmtDataIta(a.dataNascita)} · ${minor ? 'Minorenne' : 'Maggiorenne'}${a.tagliaAbbigliamento ? ' · Taglia ' + U.esc(a.tagliaAbbigliamento) : ''}</div>
                     </td>
                     <td><span class="badge badge-orange">${U.esc(a.categoria || '—')}</span></td>
                     <td>
@@ -140,7 +202,10 @@
                       ${waUrl ? ` <a href="${waUrl}" target="_blank" rel="noopener" class="badge badge-ok" style="text-decoration:none;" onclick="event.stopPropagation()">WA</a>` : ''}
                     </td>
                     <td>${U.badgeVisitaHtml(a.statoVisita, a.scadenzaVisita)}</td>
-                    <td>${U.badgeTessHtml(a.statoTesseramento)}</td>
+                    <td>
+                      ${U.badgeTessHtml(a.statoTesseramento)}
+                      ${a.enteTesseramento ? `<div class="muted" style="font-size:10.5px;margin-top:2px;">${U.esc(a.enteTesseramento)}</div>` : ''}
+                    </td>
                   </tr>`;
                 }).join('')}
               </tbody>
@@ -164,28 +229,44 @@
     draw();
   }
 
-  // ---- Modale Iscrizione 4 sezioni (collegata a atleti.save) ----
+  // ---- Modale Iscrizione completa (collegata a atleti.save) ----
   function openIscrizioneModal(atleta, ctx, onSaved) {
     const isEdit = Boolean(atleta);
     const a = atleta || {
       idAtleta: '', cognome: '', nome: '', dataNascita: '', sesso: 'M', codiceFiscale: '',
+      luogoNascita: '', provinciaNascita: '', natoEstero: false, nazioneNascita: 'ITALIA', cittadinanza: 'ITALIANA',
+      indirizzo: '', comune: '', cap: '', provinciaResidenza: '', tagliaAbbigliamento: '',
+      provenienza: 'NUOVO ISCRITTO', enteTesseramento: 'FIGC/LND', matricolaFigc: '', numeroTessera: '',
       categoria: (ctx.categorie[0] || {}).categoria || 'PULCINI',
-      statoTesseramento: 'DA_TESSERARE', telefono: '', email: '', tipoQuota: 'STANDARD',
-      borsaSolidaleAttiva: false, note: '', genitoriContatti: []
+      statoTesseramento: 'DA_TESSERARE', telefono: '', email: '', tipoQuota: 'PRIMA_ISCRIZIONE',
+      borsaSolidaleAttiva: false, note: '', genitoriContatti: [], scadenzaVisita: '', tipoVisita: 'NON AGONISTICA'
     };
-    const g0 = (a.genitoriContatti || [])[0] || { idGenitore: '', cognome: '', nome: '', codiceFiscale: '', telefono: '', email: '', parentela: 'GENITORE' };
+    const g0 = (a.genitoriContatti || [])[0] || {
+      idGenitore: '', cognome: '', nome: '', codiceFiscale: '', telefono: '', email: '',
+      indirizzo: '', comune: '', cap: '', parentela: 'MADRE', autorizzatoRitiro: true, contattoEmergenza: true
+    };
+    const g1 = (a.genitoriContatti || [])[1] || null;
 
     const catOpts = (ctx.categorie || []).map((c) =>
       `<option value="${U.esc(c.categoria)}" ${c.categoria === a.categoria ? 'selected' : ''}>${U.esc(c.categoria)}</option>`
     ).join('');
 
+    const parentelaOpts = (sel) => ['MADRE', 'PADRE', 'TUTORE', 'ALTRO']
+      .map((p) => `<option value="${p}" ${sel === p ? 'selected' : ''}>${p}</option>`).join('');
+
+    const tagliaOpts = TAGLIE_LIST.map((t) =>
+      `<option value="${t}" ${t === (a.tagliaAbbigliamento || '') ? 'selected' : ''}>${t || '— Seleziona —'}</option>`
+    ).join('');
+
     const bodyHtml = `
+      <datalist id="comuniAutoList">${COMUNI_DATALIST_HTML}</datalist>
       <form id="iscForm">
+        <!-- 1. ANAGRAFICA & RESIDENZA -->
         <div class="form-section">
-          <div class="form-section-title">1. Dati anagrafici atleta</div>
+          <div class="form-section-title">1. Dati anagrafici &amp; Residenza</div>
           <div class="grid cols-2">
-            <div><label class="label-sm">Cognome *</label><input class="input input-sm" id="fCognome" value="${U.esc(a.cognome)}" required></div>
-            <div><label class="label-sm">Nome *</label><input class="input input-sm" id="fNome" value="${U.esc(a.nome)}" required></div>
+            <div><label class="label-sm">Cognome *</label><input class="input input-sm" id="fCognome" value="${U.esc(a.cognome)}" style="text-transform:uppercase;" required></div>
+            <div><label class="label-sm">Nome *</label><input class="input input-sm" id="fNome" value="${U.esc(a.nome)}" style="text-transform:uppercase;" required></div>
             <div><label class="label-sm">Data di nascita *</label><input class="input input-sm" type="date" id="fDataNasc" value="${U.esc(a.dataNascita)}" required></div>
             <div><label class="label-sm">Sesso</label>
               <select class="select select-sm" id="fSesso">
@@ -193,30 +274,65 @@
                 <option value="F" ${a.sesso === 'F' ? 'selected' : ''}>F</option>
               </select>
             </div>
-            <div style="grid-column:1 / -1;">
+            <div>
+              <label class="label-sm">Luogo di nascita *</label>
+              <input class="input input-sm" id="fLuogoNasc" list="comuniAutoList" value="${U.esc(a.luogoNascita || '')}" placeholder="es. FELTRE" style="text-transform:uppercase;">
+            </div>
+            <div>
+              <label class="label-sm">Prov. nascita (o EE se estero)</label>
+              <input class="input input-sm" id="fProvNasc" value="${U.esc(a.provinciaNascita || '')}" maxlength="2" placeholder="BL" style="text-transform:uppercase;">
+            </div>
+            <div>
+              <label class="label-sm">Nazione di nascita</label>
+              <input class="input input-sm" id="fNazioneNasc" value="${U.esc(a.nazioneNascita || 'ITALIA')}" style="text-transform:uppercase;">
+            </div>
+            <div>
+              <label class="label-sm">Cittadinanza</label>
+              <input class="input input-sm" id="fCittadinanza" value="${U.esc(a.cittadinanza || 'ITALIANA')}" style="text-transform:uppercase;">
+            </div>
+            <div>
               <label class="label-sm">Codice Fiscale</label>
               <input class="input input-sm" id="fCf" value="${U.esc(a.codiceFiscale || '')}" maxlength="16" style="text-transform:uppercase;">
-              <div id="fCfHint" class="muted" style="font-size:11.5px;margin-top:4px;"></div>
+              <div id="fCfHint" class="muted" style="font-size:11px;margin-top:3px;"></div>
+            </div>
+            <div>
+              <label class="label-sm">Taglia abbigliamento</label>
+              <select class="select select-sm" id="fTaglia">${tagliaOpts}</select>
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label class="label-sm">Indirizzo di residenza (Via/Piazza e civico)</label>
+              <input class="input input-sm" id="fIndirizzo" value="${U.esc(a.indirizzo || '')}" placeholder="es. VIA ROMA 41" style="text-transform:uppercase;">
+            </div>
+            <div>
+              <label class="label-sm">Comune di residenza (autocompila CAP/Prov.)</label>
+              <input class="input input-sm" id="fComune" list="comuniAutoList" value="${U.esc(a.comune || '')}" placeholder="es. SEREN DEL GRAPPA" style="text-transform:uppercase;">
+            </div>
+            <div class="grid cols-2" style="gap:8px;">
+              <div><label class="label-sm">CAP</label><input class="input input-sm" id="fCap" value="${U.esc(a.cap || '')}" maxlength="5" inputmode="numeric" placeholder="32030"></div>
+              <div><label class="label-sm">Prov.</label><input class="input input-sm" id="fProvRes" value="${U.esc(a.provinciaResidenza || '')}" maxlength="2" placeholder="BL" style="text-transform:uppercase;"></div>
             </div>
           </div>
         </div>
 
+        <!-- 2. ISCRIZIONE, PROVENIENZA & TESSERAMENTO FIGC / AICS -->
         <div class="form-section">
-          <div class="form-section-title">2. Categoria &amp; Quota stagione</div>
+          <div class="form-section-title">2. Iscrizione, Quota &amp; Tesseramento FIGC / AICS</div>
           <div class="grid cols-2">
-            <div><label class="label-sm">Categoria</label><select class="select select-sm" id="fCat">${catOpts}</select></div>
-            <div><label class="label-sm">Tipo quota</label>
-              <select class="select select-sm" id="fTipoQuota">
-                <option value="STANDARD" ${a.tipoQuota === 'STANDARD' ? 'selected' : ''}>Quota Standard</option>
-                <option value="PRIMA_ISCRIZIONE" ${a.tipoQuota === 'PRIMA_ISCRIZIONE' ? 'selected' : ''}>Prima Iscrizione (no sconto fratelli)</option>
-                <option value="GRATUITA" ${a.tipoQuota === 'GRATUITA' ? 'selected' : ''}>Gratuita</option>
+            <div>
+              <label class="label-sm">Provenienza (determina la quota)</label>
+              <select class="select select-sm" id="fProvenienza">
+                <option value="NUOVO ISCRITTO" ${a.provenienza === 'NUOVO ISCRITTO' ? 'selected' : ''}>Nuovo iscritto (1ª iscrizione)</option>
+                <option value="CONFERMATO" ${a.provenienza === 'CONFERMATO' ? 'selected' : ''}>Confermato (già con noi)</option>
+                <option value="TRASFERIMENTO" ${a.provenienza === 'TRASFERIMENTO' ? 'selected' : ''}>Trasferimento (altra società)</option>
               </select>
             </div>
-            <div><label class="label-sm">Stato tesseramento</label>
-              <select class="select select-sm" id="fStatoTess">
-                <option value="DA_TESSERARE" ${a.statoTesseramento === 'DA_TESSERARE' ? 'selected' : ''}>Da tesserare</option>
-                <option value="IN_CORSO" ${a.statoTesseramento === 'IN_CORSO' ? 'selected' : ''}>In corso</option>
-                <option value="TESSERATO" ${a.statoTesseramento === 'TESSERATO' ? 'selected' : ''}>Tesserato</option>
+            <div><label class="label-sm">Categoria (calcolata da anno nascita)</label><select class="select select-sm" id="fCat">${catOpts}</select></div>
+            <div>
+              <label class="label-sm">Tipo quota applicata</label>
+              <select class="select select-sm" id="fTipoQuota">
+                <option value="PRIMA_ISCRIZIONE" ${a.tipoQuota === 'PRIMA_ISCRIZIONE' ? 'selected' : ''}>Prima Iscrizione (no sconto fratelli)</option>
+                <option value="STANDARD" ${a.tipoQuota === 'STANDARD' ? 'selected' : ''}>Quota Standard</option>
+                <option value="GRATUITA" ${a.tipoQuota === 'GRATUITA' ? 'selected' : ''}>Gratuita</option>
               </select>
             </div>
             <div style="display:flex;align-items:flex-end;">
@@ -225,30 +341,99 @@
                 <span>Borsa Solidale (totale)</span>
               </label>
             </div>
+            <div>
+              <label class="label-sm">Ente tesseramento (auto AICS &lt; 5 anni)</label>
+              <select class="select select-sm" id="fEnteTess">
+                <option value="FIGC/LND" ${a.enteTesseramento !== 'AICS' ? 'selected' : ''}>FIGC / LND</option>
+                <option value="AICS" ${a.enteTesseramento === 'AICS' ? 'selected' : ''}>AICS (under 5 anni)</option>
+              </select>
+            </div>
+            <div>
+              <label class="label-sm">Stato tesseramento</label>
+              <select class="select select-sm" id="fStatoTess">
+                <option value="DA_TESSERARE" ${a.statoTesseramento === 'DA_TESSERARE' ? 'selected' : ''}>Da tesserare</option>
+                <option value="IN_CORSO" ${a.statoTesseramento === 'IN_CORSO' ? 'selected' : ''}>In corso</option>
+                <option value="TESSERATO" ${a.statoTesseramento === 'TESSERATO' ? 'selected' : ''}>Tesserato</option>
+              </select>
+            </div>
+            <div id="boxMatricola" class="${a.statoTesseramento === 'TESSERATO' ? '' : 'hidden'}" style="grid-column:1 / -1;">
+              <label class="label-sm">Numero Matricola FIGC / Tessera AICS</label>
+              <input class="input input-sm" id="fMatricola" value="${U.esc(a.matricolaFigc || a.numeroTessera || '')}" placeholder="es. 1234567">
+            </div>
           </div>
           <div id="fFqBox" class="alert alert-info mt-8 hidden"></div>
         </div>
 
-        <div class="form-section">
-          <div class="form-section-title">3. Contatti atleta (<span id="lblAgeMode">Minorenne</span>)</div>
+        <!-- 3A. CONTATTI ATLETA (SOLO MAGGIORENNE) -->
+        <div class="form-section" id="secContattiAtleta">
+          <div class="form-section-title">3. Contatti atleta (Maggiorenne)</div>
           <div class="grid cols-2">
-            <div><label class="label-sm" id="lblAtlTel">Telefono atleta</label><input class="input input-sm" id="fTel" value="${U.esc(a.telefono || '')}"></div>
+            <div><label class="label-sm">Telefono atleta *</label><input class="input input-sm" id="fTel" value="${U.esc(a.telefono || '')}" inputmode="tel"></div>
             <div><label class="label-sm">Email atleta</label><input class="input input-sm" type="email" id="fEmail" value="${U.esc(a.email || '')}"></div>
           </div>
         </div>
 
+        <!-- 3B. GENITORI / TUTORI (SOLO MINORENNE) -->
         <div class="form-section" id="secGenitore">
-          <div class="form-section-title">4. Genitore / Tutore (obbligatorio per minorenni)</div>
+          <div class="form-section-title">
+            <span>3. Genitori / Tutori (Minorenne)</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnToggleGen2">${g1 ? 'Rimuovi 2° genitore' : '+ Aggiungi 2° genitore'}</button>
+          </div>
+          <div class="muted" style="font-size:12px;margin-bottom:8px;"><strong>Genitore / Tutore 1 (referente principale &amp; intestatario ricevute)</strong></div>
           <div class="grid cols-2">
-            <div><label class="label-sm">Cognome genitore *</label><input class="input input-sm" id="gCognome" value="${U.esc(g0.cognome || '')}"></div>
-            <div><label class="label-sm">Nome genitore *</label><input class="input input-sm" id="gNome" value="${U.esc(g0.nome || '')}"></div>
-            <div><label class="label-sm">Telefono genitore *</label><input class="input input-sm" id="gTel" value="${U.esc(g0.telefono || '')}"></div>
-            <div><label class="label-sm">Email genitore</label><input class="input input-sm" type="email" id="gEmail" value="${U.esc(g0.email || '')}"></div>
-            <div style="grid-column:1 / -1;"><label class="label-sm">Codice Fiscale genitore (deduplica fratelli)</label><input class="input input-sm" id="gCf" value="${U.esc(g0.codiceFiscale || '')}" maxlength="16" style="text-transform:uppercase;"></div>
+            <div><label class="label-sm">Cognome *</label><input class="input input-sm" id="g1Cognome" value="${U.esc(g0.cognome || '')}" style="text-transform:uppercase;"></div>
+            <div><label class="label-sm">Nome *</label><input class="input input-sm" id="g1Nome" value="${U.esc(g0.nome || '')}" style="text-transform:uppercase;"></div>
+            <div><label class="label-sm">Parentela</label><select class="select select-sm" id="g1Parentela">${parentelaOpts(g0.parentela || 'MADRE')}</select></div>
+            <div><label class="label-sm">Telefono *</label><input class="input input-sm" id="g1Tel" value="${U.esc(g0.telefono || '')}" inputmode="tel"></div>
+            <div><label class="label-sm">Email</label><input class="input input-sm" type="email" id="g1Email" value="${U.esc(g0.email || '')}"></div>
+            <div><label class="label-sm">Codice Fiscale (deduplica fratelli)</label><input class="input input-sm" id="g1Cf" value="${U.esc(g0.codiceFiscale || '')}" maxlength="16" style="text-transform:uppercase;"></div>
+            <div style="grid-column:1 / -1;"><label class="label-sm">Indirizzo genitore (compilare solo se diverso dal figlio)</label><input class="input input-sm" id="g1Indirizzo" value="${U.esc(g0.indirizzo || '')}" placeholder="Lascia vuoto se uguale al figlio" style="text-transform:uppercase;"></div>
+            <div><label class="label-sm">Comune genitore (opz.)</label><input class="input input-sm" id="g1Comune" list="comuniAutoList" value="${U.esc(g0.comune || '')}" style="text-transform:uppercase;"></div>
+            <div><label class="label-sm">CAP genitore (opz.)</label><input class="input input-sm" id="g1Cap" value="${U.esc(g0.cap || '')}" maxlength="5" inputmode="numeric"></div>
+          </div>
+          <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
+            <label class="toggle-pill"><input type="checkbox" id="g1Ritiro" ${g0.autorizzatoRitiro !== false ? 'checked' : ''}><span>Autorizzato al ritiro</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="g1Emerg" ${g0.contattoEmergenza !== false ? 'checked' : ''}><span>Contatto emergenza</span></label>
+          </div>
+
+          <div id="boxGen2" class="${g1 ? '' : 'hidden'}" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--border);">
+            <div class="muted" style="font-size:12px;margin-bottom:8px;"><strong>Genitore / Tutore 2 (opzionale)</strong></div>
+            <div class="grid cols-2">
+              <div><label class="label-sm">Cognome</label><input class="input input-sm" id="g2Cognome" value="${U.esc((g1 && g1.cognome) || '')}" style="text-transform:uppercase;"></div>
+              <div><label class="label-sm">Nome</label><input class="input input-sm" id="g2Nome" value="${U.esc((g1 && g1.nome) || '')}" style="text-transform:uppercase;"></div>
+              <div><label class="label-sm">Parentela</label><select class="select select-sm" id="g2Parentela">${parentelaOpts((g1 && g1.parentela) || 'PADRE')}</select></div>
+              <div><label class="label-sm">Telefono</label><input class="input input-sm" id="g2Tel" value="${U.esc((g1 && g1.telefono) || '')}" inputmode="tel"></div>
+              <div><label class="label-sm">Email</label><input class="input input-sm" type="email" id="g2Email" value="${U.esc((g1 && g1.email) || '')}"></div>
+              <div><label class="label-sm">Codice Fiscale</label><input class="input input-sm" id="g2Cf" value="${U.esc((g1 && g1.codiceFiscale) || '')}" maxlength="16" style="text-transform:uppercase;"></div>
+            </div>
+            <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
+              <label class="toggle-pill"><input type="checkbox" id="g2Ritiro" ${!g1 || g1.autorizzatoRitiro !== false ? 'checked' : ''}><span>Autorizzato al ritiro</span></label>
+              <label class="toggle-pill"><input type="checkbox" id="g2Emerg" ${!g1 || g1.contattoEmergenza !== false ? 'checked' : ''}><span>Contatto emergenza</span></label>
+            </div>
           </div>
         </div>
 
-        <div><label class="label-sm">Note</label><textarea class="input input-sm" id="fNote" rows="2">${U.esc(a.note || '')}</textarea></div>
+        <!-- 4. VISITA MEDICA (OPZIONALE) & NOTE -->
+        <div class="form-section">
+          <div class="form-section-title">4. Visita medica (opzionale) &amp; Note</div>
+          <div class="grid cols-2">
+            <div>
+              <label class="label-sm">Tipo certificato</label>
+              <select class="select select-sm" id="fTipoVis">
+                <option value="NON AGONISTICA" ${a.tipoVisita !== 'AGONISTICA' ? 'selected' : ''}>Non agonistica</option>
+                <option value="AGONISTICA" ${a.tipoVisita === 'AGONISTICA' ? 'selected' : ''}>Agonistica</option>
+              </select>
+            </div>
+            <div>
+              <label class="label-sm">Scadenza visita medica</label>
+              <input class="input input-sm" type="date" id="fScadVis" value="${U.esc(a.scadenzaVisita || '')}">
+            </div>
+            <div style="grid-column:1 / -1;">
+              <label class="label-sm">Note</label>
+              <textarea class="input input-sm" id="fNote" rows="2">${U.esc(a.note || '')}</textarea>
+            </div>
+          </div>
+        </div>
       </form>
     `;
 
@@ -264,12 +449,51 @@
     });
     if (!modal) return;
 
+    // Autocompilazione Provincia/CAP da Comune
+    function autoFillComune(comuneId, capId, provId) {
+      const hit = COMUNI_AUTO[U.$(comuneId).value.trim().toUpperCase()];
+      if (!hit) return;
+      if (capId && U.$(capId)) U.$(capId).value = hit.cap;
+      if (provId && U.$(provId)) U.$(provId).value = hit.prov;
+    }
+    ['change', 'blur'].forEach((ev) => {
+      U.$('fComune').addEventListener(ev, () => autoFillComune('fComune', 'fCap', 'fProvRes'));
+      U.$('fLuogoNasc').addEventListener(ev, () => autoFillComune('fLuogoNasc', null, 'fProvNasc'));
+      U.$('g1Comune').addEventListener(ev, () => autoFillComune('g1Comune', 'g1Cap', null));
+    });
+
+    // Provenienza -> Tipo Quota automatico (modificabile comunque a mano)
+    U.$('fProvenienza').addEventListener('change', () => {
+      const p = U.$('fProvenienza').value;
+      if (p === 'NUOVO ISCRITTO') U.$('fTipoQuota').value = 'PRIMA_ISCRIZIONE';
+      else U.$('fTipoQuota').value = 'STANDARD';
+    });
+
+    // Stato tesseramento -> mostra/nascondi matricola
+    U.$('fStatoTess').addEventListener('change', () => {
+      U.$('boxMatricola').classList.toggle('hidden', U.$('fStatoTess').value !== 'TESSERATO');
+    });
+
+    // Toggle 2° genitore
+    let showGen2 = Boolean(g1);
+    U.$('btnToggleGen2').addEventListener('click', () => {
+      showGen2 = !showGen2;
+      U.$('boxGen2').classList.toggle('hidden', !showGen2);
+      U.$('btnToggleGen2').textContent = showGen2 ? 'Rimuovi 2° genitore' : '+ Aggiungi 2° genitore';
+      if (!showGen2) ['g2Cognome', 'g2Nome', 'g2Tel', 'g2Email', 'g2Cf'].forEach((id) => { U.$(id).value = ''; });
+    });
+
     function refreshAgeAndFq() {
       const dob = U.$('fDataNasc').value;
       const minor = U.isMinorenne(dob);
-      U.$('lblAgeMode').textContent = minor ? 'Minorenne: facoltativi' : 'Maggiorenne: telefono obbligatorio';
-      U.$('lblAtlTel').textContent = minor ? 'Telefono atleta (opz.)' : 'Telefono atleta *';
+      const eta = U.calcEta(dob);
+      U.$('secContattiAtleta').style.display = minor ? 'none' : 'block';
       U.$('secGenitore').style.display = minor ? 'block' : 'none';
+
+      // Auto-selezione ente AICS se < 5 anni (solo in nuova iscrizione)
+      if (!isEdit && eta !== null) {
+        U.$('fEnteTess').value = eta < 5 ? 'AICS' : 'FIGC/LND';
+      }
 
       const fq = U.checkFuoriQuotaClient(dob, U.$('fSesso').value, U.$('fCat').value, ctx.categorie, ctx.regoleFuoriQuota);
       const box = U.$('fFqBox');
@@ -283,7 +507,10 @@
 
     U.$('fDataNasc').addEventListener('change', () => {
       const sug = U.findSuggestedCategory(U.$('fDataNasc').value, ctx.categorie);
-      if (sug && !isEdit) U.$('fCat').value = sug.categoria;
+      if (sug && !isEdit) {
+        U.$('fCat').value = sug.categoria;
+        if (sug.tipoVisita) U.$('fTipoVis').value = sug.tipoVisita;
+      }
       refreshAgeAndFq();
     });
     U.$('fCat').addEventListener('change', refreshAgeAndFq);
@@ -299,52 +526,103 @@
     U.$('mSaveBtn').addEventListener('click', async () => {
       const dob = U.$('fDataNasc').value;
       const minor = U.isMinorenne(dob);
+      const genitoriArr = [];
+
+      if (minor) {
+        genitoriArr.push({
+          idGenitore: g0.idGenitore || '',
+          cognome: U.$('g1Cognome').value.trim().toUpperCase(),
+          nome: U.$('g1Nome').value.trim().toUpperCase(),
+          parentela: U.$('g1Parentela').value,
+          telefono: U.$('g1Tel').value.trim(),
+          email: U.$('g1Email').value.trim(),
+          codiceFiscale: U.$('g1Cf').value.trim().toUpperCase(),
+          indirizzo: U.$('g1Indirizzo').value.trim().toUpperCase(),
+          comune: U.$('g1Comune').value.trim().toUpperCase(),
+          cap: U.$('g1Cap').value.trim(),
+          isReferente: true,
+          autorizzatoRitiro: U.$('g1Ritiro').checked,
+          contattoEmergenza: U.$('g1Emerg').checked
+        });
+        if (showGen2) {
+          const g2Cog = U.$('g2Cognome').value.trim().toUpperCase();
+          const g2Nom = U.$('g2Nome').value.trim().toUpperCase();
+          const g2Tel = U.$('g2Tel').value.trim();
+          const g2Mail = U.$('g2Email').value.trim();
+          const g2Cf = U.$('g2Cf').value.trim().toUpperCase();
+          if (g2Cog || g2Nom || g2Tel || g2Mail || g2Cf) {
+            if (!g2Cog || !g2Nom) { U.toast('Per il 2° genitore inserisci almeno cognome e nome.'); return; }
+            genitoriArr.push({
+              idGenitore: (g1 && g1.idGenitore) || '',
+              cognome: g2Cog, nome: g2Nom,
+              parentela: U.$('g2Parentela').value,
+              telefono: g2Tel, email: g2Mail, codiceFiscale: g2Cf,
+              isReferente: false,
+              autorizzatoRitiro: U.$('g2Ritiro').checked,
+              contattoEmergenza: U.$('g2Emerg').checked
+            });
+          }
+        }
+      }
+
+      const provNasc = U.$('fProvNasc').value.trim().toUpperCase();
+      const nazNasc = U.$('fNazioneNasc').value.trim().toUpperCase() || 'ITALIA';
+      const statoTess = U.$('fStatoTess').value;
+      const matVal = statoTess === 'TESSERATO' ? U.$('fMatricola').value.trim() : '';
+      const scadVis = U.$('fScadVis').value;
+
       const payload = {
         idAtleta: a.idAtleta || '',
         cognome: U.$('fCognome').value.trim().toUpperCase(),
         nome: U.$('fNome').value.trim().toUpperCase(),
         dataNascita: dob,
         sesso: U.$('fSesso').value,
+        luogoNascita: U.$('fLuogoNasc').value.trim().toUpperCase(),
+        provinciaNascita: provNasc,
+        natoEstero: provNasc === 'EE' || nazNasc !== 'ITALIA',
+        nazioneNascita: nazNasc,
+        cittadinanza: U.$('fCittadinanza').value.trim().toUpperCase() || 'ITALIANA',
         codiceFiscale: U.$('fCf').value.trim().toUpperCase(),
-        telefono: U.$('fTel').value.trim(),
-        email: U.$('fEmail').value.trim(),
+        tagliaAbbigliamento: U.$('fTaglia').value,
+        provenienza: U.$('fProvenienza').value,
+        matricolaFigc: matVal,
+        indirizzo: U.$('fIndirizzo').value.trim().toUpperCase(),
+        comune: U.$('fComune').value.trim().toUpperCase(),
+        cap: U.$('fCap').value.trim(),
+        provinciaResidenza: U.$('fProvRes').value.trim().toUpperCase(),
+        telefono: minor ? '' : U.$('fTel').value.trim(),
+        email: minor ? '' : U.$('fEmail').value.trim(),
         note: U.$('fNote').value.trim(),
-        genitori: minor ? [{
-          idGenitore: g0.idGenitore || '',
-          cognome: U.$('gCognome').value.trim().toUpperCase(),
-          nome: U.$('gNome').value.trim().toUpperCase(),
-          telefono: U.$('gTel').value.trim(),
-          email: U.$('gEmail').value.trim(),
-          codiceFiscale: U.$('gCf').value.trim().toUpperCase(),
-          parentela: g0.parentela || 'GENITORE'
-        }] : [],
+        genitori: genitoriArr,
+        replaceGenitoriLinks: isEdit,
         iscrizione: {
           categoria: U.$('fCat').value,
           tipoQuota: U.$('fTipoQuota').value,
-          statoTesseramento: U.$('fStatoTess').value,
+          enteTesseramento: U.$('fEnteTess').value,
+          statoTesseramento: statoTess,
+          numeroTessera: matVal,
           borsaSolidaleAttiva: U.$('fBorsa').checked
-        }
+        },
+        visita: scadVis ? { tipoCertificato: U.$('fTipoVis').value, dataScadenza: scadVis } : null
       };
 
       if (!payload.cognome || !payload.nome || !payload.dataNascita) { U.toast('Compila cognome, nome e data di nascita.'); return; }
       if (!minor && !payload.telefono) { U.toast('Per un atleta maggiorenne il telefono è obbligatorio.'); return; }
-      if (minor && (!payload.genitori[0].cognome || !payload.genitori[0].nome || !payload.genitori[0].telefono)) {
-        U.toast('Per un minorenne inserisci cognome, nome e telefono del genitore/tutore.'); return;
+      if (minor && (!genitoriArr[0].cognome || !genitoriArr[0].nome || !genitoriArr[0].telefono)) {
+        U.toast('Per un minorenne inserisci cognome, nome e telefono del 1° genitore/tutore.'); return;
       }
 
       const btn = U.$('mSaveBtn');
-      btn.disabled = true;
-      btn.textContent = 'Salvataggio...';
+      btn.disabled = true; btn.textContent = 'Salvataggio...';
 
       if (ctx.mode === 'LIVE') {
         const res = await window.AS_API.callApi('atleti.save', payload);
-        btn.disabled = false;
-        btn.textContent = isEdit ? 'Salva modifiche' : 'Registra iscrizione';
+        btn.disabled = false; btn.textContent = isEdit ? 'Salva modifiche' : 'Registra iscrizione';
         if (!res.ok) { U.toast(res.error || 'Errore salvataggio.'); return; }
         U.toast(res.message || 'Iscrizione salvata su Google Sheets.');
       } else {
-        if (isEdit) Object.assign(a, payload, payload.iscrizione);
-        else DEMO_ATLETI.unshift(Object.assign({ idAtleta: `ATL-${String(DEMO_ATLETI.length + 1).padStart(6, '0')}`, nomeCompleto: `${payload.cognome} ${payload.nome}`, minorenne: minor, statoVisita: 'MANCANTE', scadenzaVisita: '', genitoriContatti: payload.genitori }, payload, payload.iscrizione));
+        if (isEdit) Object.assign(a, payload, payload.iscrizione, { genitoriContatti: genitoriArr, scadenzaVisita: scadVis });
+        else DEMO_ATLETI.unshift(Object.assign({ idAtleta: `ATL-${String(DEMO_ATLETI.length + 1).padStart(6, '0')}`, nomeCompleto: `${payload.cognome} ${payload.nome}`, minorenne: minor, statoVisita: scadVis ? U.determinaStatoVisitaLocal(scadVis, 30) : 'MANCANTE', scadenzaVisita: scadVis, genitoriContatti: genitoriArr }, payload, payload.iscrizione));
         U.toast('Iscrizione salvata (anteprima locale).');
       }
       modal.close();
@@ -362,6 +640,14 @@
     const a = detail.atleta || aSummary;
     const docs = (detail.documenti || []).filter((d) => d.stato !== 'ARCHIVIATO' && d.stato !== 'SOSTITUITO');
     const minor = a.minorenne !== undefined ? a.minorenne : U.isMinorenne(a.dataNascita);
+    const residenzaStr = [a.indirizzo, a.cap, a.comune, a.provinciaResidenza ? `(${a.provinciaResidenza})` : ''].filter(Boolean).join(' ');
+    const nascitaStr = [U.fmtDataIta(a.dataNascita), a.luogoNascita, a.provinciaNascita ? `(${a.provinciaNascita})` : ''].filter(Boolean).join(' · ');
+
+    const genitoriHtml = (a.genitoriContatti || []).map((g) => `
+      <div class="sum-line">
+        <span>${U.esc(g.parentela || 'Genitore')}${g.autorizzatoRitiro ? ' · Ritiro' : ''}${g.contattoEmergenza ? ' · Emerg.' : ''}</span>
+        <span><strong>${U.esc(g.nomeCompleto || (g.cognome + ' ' + g.nome))}</strong> · ${U.esc(g.telefono || '—')}</span>
+      </div>`).join('');
 
     const bodyHtml = `
       <div class="subtabs">
@@ -372,10 +658,14 @@
 
       <div id="tabAna" class="tab-pane">
         <div class="sum-line"><span>Categoria</span><span class="badge badge-orange">${U.esc(a.categoria || '—')}</span></div>
-        <div class="sum-line"><span>Data di nascita</span><span>${U.fmtDataIta(a.dataNascita)} (${minor ? 'Minorenne' : 'Maggiorenne'})</span></div>
+        <div class="sum-line"><span>Nascita</span><span>${U.esc(nascitaStr)} (${minor ? 'Minorenne' : 'Maggiorenne'})</span></div>
         ${!isMister(ctx) ? `<div class="sum-line"><span>Codice Fiscale</span><span class="mono">${U.esc(a.codiceFiscale || '—')}</span></div>` : ''}
-        <div class="sum-line"><span>Tesseramento</span>${U.badgeTessHtml(a.statoTesseramento)}</div>
-        <div class="sum-line"><span>Contatto</span><span>${U.esc((minor && (a.genitoriContatti || [])[0] ? `${a.genitoriContatti[0].nomeCompleto} · ${a.genitoriContatti[0].telefono}` : a.telefono) || '—')}</span></div>
+        ${!isMister(ctx) && residenzaStr ? `<div class="sum-line"><span>Residenza</span><span>${U.esc(residenzaStr)}</span></div>` : ''}
+        ${a.tagliaAbbigliamento ? `<div class="sum-line"><span>Taglia abbigliamento</span><span>${U.esc(a.tagliaAbbigliamento)}</span></div>` : ''}
+        <div class="sum-line"><span>Tesseramento (${U.esc(a.enteTesseramento || 'FIGC/LND')})</span>${U.badgeTessHtml(a.statoTesseramento)}</div>
+        ${!isMister(ctx) && (a.matricolaFigc || a.numeroTessera) ? `<div class="sum-line"><span>Matricola / Tessera</span><span class="mono">${U.esc(a.matricolaFigc || a.numeroTessera)}</span></div>` : ''}
+        ${minor ? (genitoriHtml || '<div class="sum-line"><span>Genitori</span><span class="muted">—</span></div>')
+                : `<div class="sum-line"><span>Contatto</span><span>${U.esc(a.telefono || '—')}${a.email ? ' · ' + U.esc(a.email) : ''}</span></div>`}
         ${!isMister(ctx) ? `<div class="sum-line"><span>Quota dovuta famiglia</span><strong class="mono">${U.euro(a.importoDovutoFamiglia || 0)}</strong></div>` : ''}
         ${(detail.fratelli && detail.fratelli.length) ? `<div class="alert alert-info mt-8">Fratelli collegati: ${detail.fratelli.map((f) => U.esc(f.nomeCompleto)).join(', ')}</div>` : ''}
       </div>

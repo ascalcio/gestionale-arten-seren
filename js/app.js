@@ -234,7 +234,7 @@
     if (viewId === 'profilo') return renderProfilo(root);
   }
 
-  // ---------------- DASHBOARD ----------------
+  // ---------------- DASHBOARD OPERATIVA ----------------
   async function renderDashboard(root) {
     let data = null;
     if (state.mode === 'LIVE') {
@@ -252,29 +252,46 @@
     }
 
     const k = data.kpi;
-    let kpiCards = '';
+    const comp = data.compleanni || { oggi: [], prossimi7: [] };
+    const visScadAss = (k.visite.scadute || 0) + (k.visite.mancanti || 0);
 
+    // Box Compleanni (oggi + prossimi 7 giorni)
+    const compOggiHtml = comp.oggi.length
+      ? comp.oggi.map((c) => `<span class="badge badge-orange" style="font-size:12px;">🎂 OGGI: ${esc(c.nomeCompleto)} (${c.eta} anni · ${esc(c.categoria || '—')})</span>`).join(' ')
+      : '<span class="muted" style="font-size:13px;">Nessun compleanno oggi.</span>';
+
+    const compProxHtml = comp.prossimi7.length
+      ? comp.prossimi7.map((c) => `<span class="badge badge-muted" style="font-size:11.5px;">${esc(c.giornoMese)} · ${esc(c.nomeCompleto)} (${c.eta} anni)</span>`).join(' ')
+      : '<span class="muted" style="font-size:12.5px;">Nessun altro compleanno nei prossimi 7 giorni.</span>';
+
+    const compleanniCard = `
+      <div class="card card-accent mb-12">
+        <div class="flex between" style="flex-wrap:wrap;gap:6px;margin-bottom:8px;">
+          <h2 class="card-title" style="margin:0;">Compleanni (Oggi &amp; Prossimi 7 giorni)</h2>
+          <span class="badge badge-orange">${comp.oggi.length} oggi · ${comp.prossimi7.length} in 7 gg</span>
+        </div>
+        <div class="flex gap-8" style="flex-wrap:wrap;margin-bottom:8px;">${compOggiHtml}</div>
+        <div class="flex gap-8" style="flex-wrap:wrap;">${compProxHtml}</div>
+      </div>
+    `;
+
+    let kpiCards = '';
     if (state.user.ruolo === 'MISTER') {
       kpiCards = `
-        <div class="kpi"><div class="kpi-label">Atleti rosa</div><div class="kpi-val">${k.atletiSquadra}</div><div class="kpi-sub">${esc((state.user.categorie || []).join(' · ') || 'Categorie assegnate')}</div></div>
-        <div class="kpi"><div class="kpi-label">Visite valide</div><div class="kpi-val" style="color:var(--ok);">${k.visite.valide}</div><div class="kpi-sub">Semaforo idoneità</div></div>
-        <div class="kpi"><div class="kpi-label">Visite attenzione</div><div class="kpi-val" style="color:var(--warn);">${k.visite.inScadenza + k.visite.scadute}</div><div class="kpi-sub">${k.visite.scadute} scadute · ${k.visite.inScadenza} in scad.</div></div>
-        <div class="kpi"><div class="kpi-label">Sedute mese</div><div class="kpi-val orange">${k.seduteMese}</div><div class="kpi-sub">${k.prenotazioniOggi} prenotazioni campo oggi</div></div>
-      `;
-    } else if (state.user.ruolo === 'SEGRETERIA') {
-      kpiCards = `
-        <div class="kpi"><div class="kpi-label">Atleti attivi</div><div class="kpi-val">${k.atletiAttivi}</div><div class="kpi-sub">Anagrafiche in archivio</div></div>
-        <div class="kpi"><div class="kpi-label">Da tesserare</div><div class="kpi-val orange">${k.iscrizioniAttese}</div><div class="kpi-sub">${k.moduliMancanti} moduli firmati mancanti</div></div>
-        <div class="kpi"><div class="kpi-label">Visite attenzione</div><div class="kpi-val" style="color:var(--warn);">${k.visite.inScadenza + k.visite.scadute}</div><div class="kpi-sub">${k.visite.scadute} scadute · ${k.visite.inScadenza} in scad.</div></div>
-        <div class="kpi"><div class="kpi-label">Ordini kit aperti</div><div class="kpi-val">${k.ordiniAperti}</div><div class="kpi-sub">Totali € nascosti alla Segreteria</div></div>
+        <div class="kpi" data-go="atleti" style="cursor:pointer;"><div class="kpi-label">Atleti rosa</div><div class="kpi-val">${k.atletiSquadra}</div><div class="kpi-sub">${esc((state.user.categorie || []).join(' · ') || 'Categorie assegnate')}</div></div>
+        <div class="kpi" data-go="visite" style="cursor:pointer;border-color:rgba(239,68,68,0.45);"><div class="kpi-label">Visite scadute / assenti</div><div class="kpi-val" style="color:var(--err);">${visScadAss}</div><div class="kpi-sub">${k.visite.scadute} scadute · ${k.visite.mancanti} assenti</div></div>
+        <div class="kpi" data-go="visite" style="cursor:pointer;"><div class="kpi-label">Visite in scadenza (&lt;30gg)</div><div class="kpi-val" style="color:var(--warn);">${k.visite.inScadenza}</div><div class="kpi-sub">${k.visite.valide} valide</div></div>
+        <div class="kpi" data-go="campo" style="cursor:pointer;"><div class="kpi-label">Sedute mese</div><div class="kpi-val orange">${k.seduteMese}</div><div class="kpi-sub">${k.prenotazioniOggi} prenotazioni campo oggi</div></div>
       `;
     } else {
-      const ec = k.economia || {};
       kpiCards = `
-        <div class="kpi"><div class="kpi-label">Atleti attivi</div><div class="kpi-val">${k.atletiAttivi}</div><div class="kpi-sub">${k.iscrizioniAttese} tesseramenti in attesa</div></div>
-        <div class="kpi"><div class="kpi-label">Incassato stagione</div><div class="kpi-val" style="color:var(--ok);font-size:21px;">${euro(ec.incassatoStagione)}</div><div class="kpi-sub">Residuo famiglie: ${euro(ec.residuoFamiglie)}</div></div>
-        <div class="kpi"><div class="kpi-label">Borse Solidali</div><div class="kpi-val orange" style="font-size:21px;">${euro(ec.borseSolidaliErogate)}</div><div class="kpi-sub">Iscrizioni + materiale coperti</div></div>
-        <div class="kpi"><div class="kpi-label">Saldo Tesoreria</div><div class="kpi-val" style="font-size:21px;">${euro(ec.saldoTesoreria)}</div><div class="kpi-sub">${k.prenotazioniOggi} campo oggi · ${k.richiesteCampoAttese} richieste</div></div>
+        <div class="kpi" data-go="atleti" style="cursor:pointer;"><div class="kpi-label">Atleti attivi</div><div class="kpi-val">${k.atletiAttivi}</div><div class="kpi-sub">Iscritti ASD Arten Seren</div></div>
+        <div class="kpi" data-go="atleti" style="cursor:pointer;"><div class="kpi-label">Tesserati FIGC / AICS</div><div class="kpi-val" style="color:var(--ok);">${k.tesseratiCount || 0}</div><div class="kpi-sub">${k.iscrizioniAttese || 0} ancora da tesserare</div></div>
+        <div class="kpi" data-go="visite" style="cursor:pointer;border-color:rgba(239,68,68,0.55);"><div class="kpi-label">Visite scadute / assenti</div><div class="kpi-val" style="color:var(--err);">${visScadAss}</div><div class="kpi-sub">${k.visite.scadute} scadute · ${k.visite.mancanti} assenti</div></div>
+        <div class="kpi" data-go="visite" style="cursor:pointer;border-color:rgba(245,158,11,0.45);"><div class="kpi-label">Visite in scadenza (&lt;30gg)</div><div class="kpi-val" style="color:var(--warn);">${k.visite.inScadenza}</div><div class="kpi-sub">${k.visite.valide} visite valide</div></div>
+        <div class="kpi" data-go="economia" style="cursor:pointer;"><div class="kpi-label">Iscrizioni da pagare</div><div class="kpi-val orange">${k.iscrizioniDaPagare || 0}</div><div class="kpi-sub">Clicca per elenco pagamenti</div></div>
+        <div class="kpi" data-go="materiale" style="cursor:pointer;"><div class="kpi-label">Materiale da consegnare</div><div class="kpi-val">${k.materialeDaConsegnare || 0}</div><div class="kpi-sub">Ordini aperti (soci + esterni)</div></div>
+        <div class="kpi" data-go="materiale" style="cursor:pointer;"><div class="kpi-label">Materiale da pagare</div><div class="kpi-val" style="color:var(--warn);">${k.materialeDaPagare || 0}</div><div class="kpi-sub">Ordini con residuo aperto</div></div>
       `;
     }
 
@@ -282,59 +299,32 @@
       ? `<div class="alert alert-warn mt-12"><strong>Azione richiesta:</strong> il numero <strong>RASD</strong> non è ancora impostato in <em>Sistema &gt; Configurazione</em>. Inseriscilo prima di emettere ricevute ufficiali.</div>`
       : '';
 
-    const accessSummary = state.user.ruolo === 'DIREZIONE'
-      ? 'Accesso completo (Direzione / DT): anagrafiche, quote, ricevute, tesoreria, utenti, allenamenti e campi.'
-      : state.user.ruolo === 'SEGRETERIA'
-      ? 'Accesso Segreteria: anagrafiche, iscrizioni, sconti fratelli/Borsa Solidale, materiale e invio/modifica ricevute. Bloccati: modifica prezzi listino, totali incassati, bilancio, allenamenti e campi.'
-      : 'Accesso Mister: elenco giocatori e contatti genitori delle proprie categorie (senza CF né pagamenti), semaforo visite, allenamenti e prenotazione campi.';
-
     root.innerHTML = `
+      ${compleanniCard}
       <div class="grid kpi-grid">${kpiCards}</div>
       ${rasdWarn}
-      <div class="card card-accent mt-16">
+      <div class="card mt-16">
         <div class="flex between" style="flex-wrap:wrap;gap:8px;">
           <div>
-            <h2 class="card-title">Fase 3 attiva — Ricevute PDF, Materiale &amp; Tesoreria</h2>
-            <p class="muted" style="margin:0;font-size:13.5px;">${esc(accessSummary)}</p>
+            <h3 class="card-title">Azioni rapide</h3>
+            <p class="muted" style="margin:0;font-size:13px;">Totali incassi, Borse Solidali, Grafici e Tesoreria sono nella sezione <strong>Ricevute &amp; Tesoreria</strong>.</p>
           </div>
-          <span class="badge badge-ok">RBAC attivo</span>
         </div>
         <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
           ${(state.user.ruolo === 'DIREZIONE' || state.user.ruolo === 'SEGRETERIA')
-            ? `<button type="button" class="btn btn-primary btn-sm" id="dashGoSim">Apri Simulatore Quote</button>` : ''}
+            ? `<button type="button" class="btn btn-primary btn-sm" id="dashGoEco">Ricevute, Pagamenti &amp; Grafici</button>
+               <button type="button" class="btn btn-secondary btn-sm" id="dashGoMat">Materiale &amp; Kit</button>` : ''}
           ${state.user.ruolo === 'DIREZIONE'
-            ? `<button type="button" class="btn btn-secondary btn-sm" id="dashGoUsers">Gestisci Utenti &amp; PIN</button>` : ''}
+            ? `<button type="button" class="btn btn-secondary btn-sm" id="dashGoUsers">Utenti &amp; PIN</button>` : ''}
           <button type="button" class="btn btn-secondary btn-sm" id="dashGoInstall">Installa su telefono</button>
-        </div>
-      </div>
-
-      <div class="card mt-12">
-        <h3 class="card-title">Stato avanzamento moduli</h3>
-        <div class="grid cols-2 mt-8">
-          <div class="row-item">
-            <div class="flex between"><strong>Fase 1 · DB 22 fogli + Login + PWA</strong><span class="badge badge-ok">Pronta</span></div>
-            <span class="muted" style="font-size:12.5px;">PIN hashati SHA-256, sessioni revocabili, permessi lato server e motore sconto fratelli/Borsa Solidale.</span>
-          </div>
-          <div class="row-item">
-            <div class="flex between"><strong>Fase 2 · Area Campo (Mister)</strong><span class="badge badge-muted">Prossima</span></div>
-            <span class="muted" style="font-size:12.5px;">Appello rapido, sedute 4 fasi FIGC, statistiche affidabilità, convocabili e campi Rasai/Arten (8 blocchi).</span>
-          </div>
-          <div class="row-item">
-            <div class="flex between"><strong>Fase 3 · Segreteria Core</strong><span class="badge badge-muted">In coda</span></div>
-            <span class="muted" style="font-size:12.5px;">Anagrafica deduplicata genitori, iscrizione guidata con rilevazione fratelli, upload foto moduli e visite mediche.</span>
-          </div>
-          <div class="row-item">
-            <div class="flex between"><strong>Fase 4 · Ricevute PDF &amp; Economia</strong><span class="badge badge-muted">In coda</span></div>
-            <span class="muted" style="font-size:12.5px;">Ricevute Standard/Erogazioni, modifica con audit log, abbigliamento, tesoreria Direzione e WhatsApp 1-clic.</span>
-          </div>
         </div>
       </div>
     `;
 
-    const bSim = $('dashGoSim');
-    if (bSim) bSim.addEventListener('click', () => navigate('simulatore'));
-    const bUsr = $('dashGoUsers');
-    if (bUsr) bUsr.addEventListener('click', () => navigate('utenti'));
+    root.querySelectorAll('[data-go]').forEach((el) => el.addEventListener('click', () => navigate(el.dataset.go)));
+    const bEco = $('dashGoEco'); if (bEco) bEco.addEventListener('click', () => navigate('economia'));
+    const bMat = $('dashGoMat'); if (bMat) bMat.addEventListener('click', () => navigate('materiale'));
+    const bUsr = $('dashGoUsers'); if (bUsr) bUsr.addEventListener('click', () => navigate('utenti'));
     $('dashGoInstall').addEventListener('click', () => navigate('profilo'));
   }
 

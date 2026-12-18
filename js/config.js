@@ -7,7 +7,7 @@
  * (con soli dati fittizi dimostrativi in memoria, mai scritti su Google Sheets).
  */
 window.APP_CONFIG = {
-  API_URL: '',
+  API_URL: 'https://script.google.com/macros/s/AKfycbzCKjtyJJDFvL5VgrCHVqT16lFePvptjmWaeOM2-hg_tZeN5AsoU4SQk5R5CcYJsqsN/exec',
   APP_VERSION: '2.1.0-fase2',
   SOCIETA_NOME: 'ASD ARTEN SEREN CALCIO',
   STAGIONE_DEFAULT: '2026/2027'

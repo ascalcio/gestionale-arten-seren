@@ -1,5 +1,5 @@
-/* Service Worker — cache della sola shell statica (mai cache delle API con dati sensibili). */
-const CACHE_NAME = 'arten-seren-shell-v2.0.1';
+/* Service Worker â€” cache della sola shell statica (mai cache delle API con dati sensibili). */
+const CACHE_NAME = 'arten-seren-shell-v2.0.2';
 const APP_SHELL = [
   './',
   './index.html',

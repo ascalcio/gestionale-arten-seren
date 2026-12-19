@@ -1,18 +1,16 @@
 /**
- * Modulo Frontend v2.5 — Dashboard Pro
- *  1. Prima Squadra: Risultati, Classifica, Prossima Partita & Disciplinare (Giocatori + Dirigenti)
- *  2. Azioni Richieste / Promemoria modificabili con scadenza
- *  3. Radar Giornaliero FIGC / LND Veneto, Belluno, Treviso + Bandi ASD
- * Si aggancia automaticamente alla Dashboard senza modificare app.js!
+ * Modulo Frontend v2.6 — Dashboard Pro (Ordinamento personalizzato + Sync Auto Prima Squadra)
+ * Ordine Dashboard (dall'alto verso il basso):
+ *  1. Compleanni (Oggi & Prossimi 7 giorni)
+ *  2. Prima Squadra — Terza Categoria — Girone Treviso (+ Sync Auto Tuttocampo/LND)
+ *  3. Le 7 cartelle KPI con i dati dei giocatori
+ *  4. Azioni rapide
+ *  5. Azioni Richieste & Promemoria (modificabili con scadenza)
+ *  6. Radar FIGC / LND Veneto, Belluno, Treviso & Bandi (in fondo)
  */
 (function () {
   const U = window.AS_UTILS;
   if (!U) return;
-
-  function canEditDash(ctx) {
-    const r = (ctx && ctx.user && ctx.user.ruolo) || '';
-    return r === 'DIREZIONE' || r === 'SEGRETERIA' || r === 'MISTER';
-  }
 
   function isLiveMode() {
     return window.APP_CONFIG && Boolean(window.APP_CONFIG.API_URL);
@@ -27,24 +25,47 @@
   }
 
   async function mountDashboardPro(viewRoot) {
-    if (!viewRoot || viewRoot.querySelector('#dashProRoot')) return;
+    if (!viewRoot || viewRoot.querySelector('#dashPrimaSquadraWrap')) return;
 
-    const topWrap = document.createElement('div');
-    topWrap.id = 'dashProRoot';
-    topWrap.className = 'grid mt-12';
-    topWrap.style.gap = '14px';
+    // Crea i 3 contenitori separati per rispettare l'ordine esatto richiesto
+    const psWrap = document.createElement('div');
+    psWrap.id = 'dashPrimaSquadraWrap';
+    psWrap.className = 'mt-12';
 
-    // Inserisce in alto nella Dashboard subito dopo la griglia KPI (se presente), altrimenti in cima
-    const firstCard = viewRoot.querySelector('.card');
-    if (firstCard && firstCard.parentNode === viewRoot) {
-      viewRoot.insertBefore(topWrap, firstCard);
+    const prmWrap = document.createElement('div');
+    prmWrap.id = 'dashPromemoriaWrap';
+    prmWrap.className = 'mt-12';
+
+    const radWrap = document.createElement('div');
+    radWrap.id = 'dashRadarWrap';
+    radWrap.className = 'mt-12';
+
+    // Individua i blocchi esistenti della Dashboard creati da app.js
+    const children = Array.from(viewRoot.children);
+    const compleanniEl = children.find((el) => /compleann/i.test(el.textContent || ''));
+    const kpiEl = children.find((el) => el.classList && el.classList.contains('kpi-grid'));
+    const azioniRapideEl = children.find((el) => /azioni rapide/i.test(el.textContent || ''));
+
+    // Riordina il DOM nell'ordine esatto:
+    // 1. Compleanni -> 2. Prima Squadra -> 3. KPI (7 cartelle) -> 4. Azioni rapide -> 5. Promemoria -> 6. Radar
+    if (compleanniEl) {
+      viewRoot.prepend(compleanniEl);
+      compleanniEl.insertAdjacentElement('afterend', psWrap);
+    } else if (kpiEl) {
+      viewRoot.insertBefore(psWrap, kpiEl);
     } else {
-      viewRoot.prepend(topWrap);
+      viewRoot.prepend(psWrap);
     }
+
+    if (kpiEl) psWrap.insertAdjacentElement('afterend', kpiEl);
+    if (azioniRapideEl && kpiEl) kpiEl.insertAdjacentElement('afterend', azioniRapideEl);
+
+    viewRoot.appendChild(prmWrap);
+    viewRoot.appendChild(radWrap);
 
     let psData = {
       info: {
-        campionato: 'Terza Categoria — Girone Belluno',
+        campionato: 'Terza Categoria — Girone Treviso',
         posizione: '—', punti: '0', giocate: '0',
         ultimoRisultato: 'Da aggiornare',
         prossimaPartita: 'Da definire', prossimaDataOra: '', prossimaCampo: '', linkClassifica: ''
@@ -78,18 +99,19 @@
       const aperti = promemoria.filter((p) => p.stato !== 'FATTO');
       const fatti = promemoria.filter((p) => p.stato === 'FATTO').slice(0, 4);
 
-      topWrap.innerHTML = `
-        <!-- 1. PRIMA SQUADRA: RISULTATI, CLASSIFICA, PROSSIMA PARTITA & DISCIPLINARE -->
+      // --- 2. PRIMA SQUADRA ---
+      psWrap.innerHTML = `
         <div class="card card-accent" id="dashPrimaSquadraCard">
           <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
             <div>
-              <h2 class="card-title" style="margin:0;">⚽ Prima Squadra — ${U.esc(info.campionato || 'Terza Categoria')}</h2>
-              <div class="muted" style="font-size:12px;">Risultati, classifica, prossima gara e situazione disciplinare (giocatori &amp; dirigenti)</div>
+              <h2 class="card-title" style="margin:0;">⚽ Prima Squadra — ${U.esc(info.campionato || 'Terza Categoria — Girone Treviso')}</h2>
+              <div class="muted" style="font-size:12px;">Risultati, classifica, prossima gara e disciplinare (giocatori &amp; dirigenti)</div>
             </div>
             <div class="flex gap-8" style="flex-wrap:wrap;">
-              ${info.linkClassifica ? `<a href="${U.esc(info.linkClassifica)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Classifica online</a>` : ''}
-              <button type="button" class="btn btn-secondary btn-sm" id="btnEditPsInfo">Aggiorna dati</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btnAddDisc">+ Sanzione / Squalifica</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnSyncPsAuto">🔄 Sincronizza auto</button>
+              ${info.linkClassifica ? `<a href="${U.esc(info.linkClassifica)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Tuttocampo</a>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" id="btnEditPsInfo">Imposta link / dati</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddDisc">+ Sanzione</button>
             </div>
           </div>
 
@@ -146,8 +168,10 @@
             </div>`}
           </div>
         </div>
+      `;
 
-        <!-- 2. BOX GIALLA: AZIONI RICHIESTE & PROMEMORIA UTENTI -->
+      // --- 5. BOX GIALLA: AZIONI RICHIESTE & PROMEMORIA ---
+      prmWrap.innerHTML = `
         <div class="card" style="border:1.5px solid #F59E0B;background:rgba(245,158,11,0.08);">
           <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
             <div>
@@ -191,8 +215,10 @@
               </details>` : ''}
           </div>
         </div>
+      `;
 
-        <!-- 3. RADAR GIORNALIERO: FIGC / LND VENETO, BELLUNO, TREVISO & BANDI -->
+      // --- 6. RADAR IN FONDO ALLA PAGINA ---
+      radWrap.innerHTML = `
         <div class="card">
           <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
             <div>
@@ -224,21 +250,30 @@
       `;
 
       // --- EVENTI PRIMA SQUADRA ---
+      U.$('btnSyncPsAuto').addEventListener('click', async () => {
+        const btn = U.$('btnSyncPsAuto');
+        btn.disabled = true; btn.textContent = 'Sincronizzo...';
+        const r = await window.AS_API.callApi('primaSquadra.syncAuto', {}, { timeoutMs: 45000 });
+        btn.disabled = false; btn.textContent = '🔄 Sincronizza auto';
+        U.toast(r.ok ? r.message : r.error);
+        if (r.ok && r.data) { psData = r.data; draw(); }
+      });
+
       U.$('btnEditPsInfo').addEventListener('click', () => {
         const bodyHtml = `
           <div class="grid cols-2">
-            <div style="grid-column:1 / -1;"><label class="label-sm">Campionato / Girone</label><input class="input input-sm" id="psCamp" value="${U.esc(info.campionato || '')}"></div>
+            <div style="grid-column:1 / -1;"><label class="label-sm">Campionato / Girone</label><input class="input input-sm" id="psCamp" value="${U.esc(info.campionato || 'Terza Categoria — Girone Treviso')}"></div>
+            <div style="grid-column:1 / -1;"><label class="label-sm">Link pagina squadra su Tuttocampo / LND (usato per la sincronizzazione automatica)</label><input class="input input-sm" id="psLink" value="${U.esc(info.linkClassifica || '')}" placeholder="https://www.tuttocampo.it/Veneto/TerzaCategoria/..."></div>
             <div><label class="label-sm">Posizione in classifica</label><input class="input input-sm" id="psPos" value="${U.esc(info.posizione || '')}" placeholder="es. 3"></div>
             <div><label class="label-sm">Punti</label><input class="input input-sm" id="psPti" value="${U.esc(info.punti || '')}" placeholder="es. 24"></div>
             <div><label class="label-sm">Partite giocate</label><input class="input input-sm" id="psGio" value="${U.esc(info.giocate || '')}" placeholder="es. 12"></div>
-            <div><label class="label-sm">Ultimo risultato</label><input class="input input-sm" id="psUlt" value="${U.esc(info.ultimoRisultato || '')}" placeholder="es. Arten Seren - Belluno 2-1"></div>
-            <div style="grid-column:1 / -1;"><label class="label-sm">Prossima partita</label><input class="input input-sm" id="psPros" value="${U.esc(info.prossimaPartita || '')}" placeholder="es. Feltre vs Arten Seren"></div>
-            <div><label class="label-sm">Data e ora prossima gara</label><input class="input input-sm" id="psDataOra" value="${U.esc(info.prossimaDataOra || '')}" placeholder="es. Dom 14/01 ore 14:30"></div>
-            <div><label class="label-sm">Campo / Impianto</label><input class="input input-sm" id="psCampo" value="${U.esc(info.prossimaCampo || '')}" placeholder="es. Campo Sportivo Rasai"></div>
-            <div style="grid-column:1 / -1;"><label class="label-sm">Link classifica / Tuttocampo (opz.)</label><input class="input input-sm" id="psLink" value="${U.esc(info.linkClassifica || '')}" placeholder="https://..."></div>
+            <div><label class="label-sm">Ultimo risultato</label><input class="input input-sm" id="psUlt" value="${U.esc(info.ultimoRisultato || '')}" placeholder="es. Arten Seren - ... 2-1"></div>
+            <div style="grid-column:1 / -1;"><label class="label-sm">Prossima partita</label><input class="input input-sm" id="psPros" value="${U.esc(info.prossimaPartita || '')}"></div>
+            <div><label class="label-sm">Data e ora prossima gara</label><input class="input input-sm" id="psDataOra" value="${U.esc(info.prossimaDataOra || '')}"></div>
+            <div><label class="label-sm">Campo / Impianto</label><input class="input input-sm" id="psCampo" value="${U.esc(info.prossimaCampo || '')}"></div>
           </div>
         `;
-        const m = U.openModal({ title: 'Aggiorna Prima Squadra', bodyHtml, footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="psSaveBtn">Salva</button>', wide: true });
+        const m = U.openModal({ title: 'Imposta Link & Dati Prima Squadra', bodyHtml, footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="psSaveBtn">Salva</button>', wide: true });
         if (!m) return;
         U.$('psSaveBtn').addEventListener('click', async () => {
           const r = await window.AS_API.callApi('primaSquadra.saveInfo', {
@@ -274,7 +309,7 @@
             <div><label class="label-sm">Ammonizioni totali (🟨)</label><input type="number" min="0" value="0" class="input input-sm" id="dsAmm"></div>
             <div><label class="label-sm">Espulsioni totali (🟥)</label><input type="number" min="0" value="0" class="input input-sm" id="dsEsp"></div>
             <div><label class="label-sm">Giornate squalifica residue</label><input type="number" min="0" value="1" class="input input-sm" id="dsSq"></div>
-            <div><label class="label-sm">Note / Comunicato Ufficiale</label><input class="input input-sm" id="dsNote" placeholder="es. C.U. n. 24"></div>
+            <div><label class="label-sm">Note / Comunicato Ufficiale</label><input class="input input-sm" id="dsNote" placeholder="es. C.U. LND Treviso"></div>
           </div>
         `;
         const m = U.openModal({ title: 'Aggiungi Sanzione / Non Convocabile', bodyHtml, footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="dsSaveBtn">Salva</button>' });
@@ -294,7 +329,7 @@
         });
       });
 
-      topWrap.querySelectorAll('[data-del-disc]').forEach((b) => b.addEventListener('click', async () => {
+      psWrap.querySelectorAll('[data-del-disc]').forEach((b) => b.addEventListener('click', async () => {
         const r = await window.AS_API.callApi('primaSquadra.deleteDisciplinare', { idSanzione: b.dataset.delDisc });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { psData = r.data; draw(); }
@@ -326,13 +361,13 @@
         });
       });
 
-      topWrap.querySelectorAll('[data-done-prm]').forEach((b) => b.addEventListener('click', async () => {
+      prmWrap.querySelectorAll('[data-done-prm]').forEach((b) => b.addEventListener('click', async () => {
         const r = await window.AS_API.callApi('promemoria.toggleDone', { idPromemoria: b.dataset.donePrm });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { promemoria = r.data.promemoria || []; draw(); }
       }));
 
-      topWrap.querySelectorAll('[data-del-prm]').forEach((b) => b.addEventListener('click', async () => {
+      prmWrap.querySelectorAll('[data-del-prm]').forEach((b) => b.addEventListener('click', async () => {
         const r = await window.AS_API.callApi('promemoria.delete', { idPromemoria: b.dataset.delPrm });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { promemoria = r.data.promemoria || []; draw(); }
@@ -348,7 +383,7 @@
         if (r.ok && r.data) { radar = r.data.notizie || []; draw(); }
       });
 
-      topWrap.querySelectorAll('[data-pin-rad]').forEach((b) => b.addEventListener('click', async () => {
+      radWrap.querySelectorAll('[data-pin-rad]').forEach((b) => b.addEventListener('click', async () => {
         const n = radar.find((x) => x.idNews === b.dataset.pinRad);
         if (!n) return;
         const r = await window.AS_API.callApi('promemoria.save', {
@@ -362,7 +397,7 @@
         if (r.ok) { promemoria = r.data.promemoria || []; draw(); }
       }));
 
-      topWrap.querySelectorAll('[data-arch-rad]').forEach((b) => b.addEventListener('click', async () => {
+      radWrap.querySelectorAll('[data-arch-rad]').forEach((b) => b.addEventListener('click', async () => {
         const r = await window.AS_API.callApi('radar.archivia', { idNews: b.dataset.archRad });
         if (r.ok && r.data) { radar = r.data.notizie || []; draw(); }
       }));
@@ -371,7 +406,6 @@
     loadAll();
   }
 
-  // Aggancio automatico quando l'utente apre la Dashboard
   function initObserver() {
     const viewRoot = document.getElementById('viewRoot');
     const titleEl = document.getElementById('topbarTitle');

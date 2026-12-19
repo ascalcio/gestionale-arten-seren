@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend v2.8.3 — Dashboard Pro (Widget Tuttocampo Responsive + Promemoria + Radar)
+ * Modulo Frontend v2.8.4 — Dashboard Pro (Widget Tuttocampo Responsive + Promemoria + Radar)
  * Ordine Dashboard (dall'alto verso il basso):
  *  1. Compleanni (Oggi & Prossimi 7 giorni)
  *  2. Prima Squadra — Terza Categoria — Girone Treviso (Widget Tuttocampo: PC affiancati, Mobile 2 tab compatte)
@@ -43,9 +43,10 @@
       .tc-widget-grid { display: grid; grid-template-columns: minmax(270px, 0.85fr) 1.45fr; gap: 12px; align-items: start; }
       .tc-col-partite { display: grid; gap: 12px; }
       .tc-box { width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #fff; }
+      .tc-col-partite .tc-box { background: #141619; }
       .tc-box-lbl { background: var(--bg-input); color: var(--text-muted, #9BA1A6); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 5px 10px; border-bottom: 1px solid var(--border); }
-      .tc-frame-wrap-match { width: 100%; height: 212px; overflow: hidden; background: #141619; position: relative; }
-      .tc-frame-match { width: 116.3%; height: 250px; border: 0; display: block; transform: scale(0.86); transform-origin: 0 0; pointer-events: none; overflow: hidden; }
+      .tc-frame-wrap-match { width: 100%; height: 204px; overflow: hidden; background: #141619; position: relative; }
+      .tc-frame-match { width: calc(113.7% + 10px); height: 255px; border: 0; display: block; transform: translate(-8px, -8px) scale(0.88); transform-origin: 0 0; pointer-events: none; overflow: hidden; }
       .tc-frame-wrap-class { width: 100%; height: 720px; overflow: hidden; background: #fff; }
       .tc-frame-class { width: 100%; height: 720px; border: 0; display: block; }
       @media (max-width: 767px) {

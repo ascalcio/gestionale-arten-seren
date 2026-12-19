@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend v2.8.4 — Dashboard Pro (Widget Tuttocampo Responsive + Promemoria + Radar)
+ * Modulo Frontend v2.8.5 — Dashboard Pro (Widget Tuttocampo Responsive + Promemoria + Radar)
  * Ordine Dashboard (dall'alto verso il basso):
  *  1. Compleanni (Oggi & Prossimi 7 giorni)
  *  2. Prima Squadra — Terza Categoria — Girone Treviso (Widget Tuttocampo: PC affiancati, Mobile 2 tab compatte)
@@ -54,6 +54,10 @@
         .tc-widget-grid { grid-template-columns: 1fr; }
         .tc-widget-grid[data-mob-tab="partite"] .tc-col-classifica { display: none; }
         .tc-widget-grid[data-mob-tab="classifica"] .tc-col-partite { display: none; }
+        .tc-col-partite { grid-template-columns: 1fr 1fr; gap: 8px; }
+        .tc-col-partite .tc-box-lbl { font-size: 9.5px; padding: 4px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .tc-frame-wrap-match { height: 112px; }
+        .tc-frame-match { width: calc(210% + 16px); height: 255px; transform: translate(-6px, -6px) scale(0.48); transform-origin: 0 0; }
         .tc-frame-wrap-class { height: 700px; }
         .tc-frame-class { width: 106.4%; height: 745px; transform: scale(0.94); transform-origin: 0 0; }
       }
@@ -68,6 +72,7 @@
     const psWrap = document.createElement('div');
     psWrap.id = 'dashPrimaSquadraWrap';
     psWrap.className = 'mt-12';
+    psWrap.style.marginBottom = '14px';
 
     const prmWrap = document.createElement('div');
     prmWrap.id = 'dashPromemoriaWrap';

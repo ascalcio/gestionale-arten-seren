@@ -1,8 +1,8 @@
 /**
- * Modulo Frontend v2.8.5 — Dashboard Pro (Widget Tuttocampo Responsive + Promemoria + Radar)
+ * Modulo Frontend v2.9.0 — Dashboard Pro (Header compatto a icone + Popup Zoom Partite + Promemoria + Radar)
  * Ordine Dashboard (dall'alto verso il basso):
  *  1. Compleanni (Oggi & Prossimi 7 giorni)
- *  2. Prima Squadra — Terza Categoria — Girone Treviso (Widget Tuttocampo: PC affiancati, Mobile 2 tab compatte)
+ *  2. Prima Squadra - 3^ Categoria (Widget Tuttocampo: PC affiancati, Mobile icone compatte + Popup ingrandimento)
  *  3. Le 7 cartelle KPI con i dati dei giocatori
  *  4. Azioni rapide
  *  5. Azioni Richieste & Promemoria (modificabili con scadenza)
@@ -33,24 +33,39 @@
     return '';
   }
 
+  const ICON_MATCH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7l3 2.5-1.2 3.5h-3.6L9 9.5 12 7z"/><path d="M12 3v4M20.5 9.5L15 9.5M17.5 19.2L13.8 13M6.5 19.2L10.2 13M3.5 9.5L9 9.5"/></svg>';
+  const ICON_CLASS = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><rect x="5" y="11" width="3.5" height="9" rx="1"/><rect x="10.25" y="6" width="3.5" height="14" rx="1"/><rect x="15.5" y="13" width="3.5" height="7" rx="1"/></svg>';
+  const ICON_GEAR = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>';
+
   function injectDashProStyles() {
     if (document.getElementById('dashProResponsiveCss')) return;
     const st = document.createElement('style');
     st.id = 'dashProResponsiveCss';
     st.textContent = `
-      .tc-mobile-tabs { display: none; gap: 8px; margin-bottom: 10px; }
-      .tc-mobile-tabs .tc-tab-btn { flex: 1; }
+      .tc-icon-bar { display: flex; align-items: center; gap: 6px; }
+      .tc-icon-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 34px; height: 34px; border-radius: 9px;
+        border: 1px solid var(--border); background: var(--bg-input);
+        color: var(--text-muted, #9BA1A6); cursor: pointer; transition: all .15s ease;
+      }
+      .tc-icon-btn:hover { color: #fff; border-color: var(--orange); }
+      .tc-icon-btn.active { background: var(--orange); color: #fff; border-color: var(--orange); }
+      .tc-icon-tab { display: none; }
       .tc-widget-grid { display: grid; grid-template-columns: minmax(270px, 0.85fr) 1.45fr; gap: 12px; align-items: start; }
       .tc-col-partite { display: grid; gap: 12px; }
       .tc-box { width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #fff; }
-      .tc-col-partite .tc-box { background: #141619; }
-      .tc-box-lbl { background: var(--bg-input); color: var(--text-muted, #9BA1A6); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 5px 10px; border-bottom: 1px solid var(--border); }
+      .tc-col-partite .tc-box { background: #141619; cursor: pointer; transition: border-color .15s ease; }
+      .tc-col-partite .tc-box:hover { border-color: var(--orange); }
+      .tc-box-lbl { background: var(--bg-input); color: var(--text-muted, #9BA1A6); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 5px 10px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
       .tc-frame-wrap-match { width: 100%; height: 204px; overflow: hidden; background: #141619; position: relative; }
       .tc-frame-match { width: calc(113.7% + 10px); height: 255px; border: 0; display: block; transform: translate(-8px, -8px) scale(0.88); transform-origin: 0 0; pointer-events: none; overflow: hidden; }
       .tc-frame-wrap-class { width: 100%; height: 720px; overflow: hidden; background: #fff; }
       .tc-frame-class { width: 100%; height: 720px; border: 0; display: block; }
+      .tc-zoom-wrap { width: 100%; height: 260px; overflow: hidden; border-radius: 10px; background: #141619; border: 1px solid var(--border); }
+      .tc-zoom-frame { width: calc(104% + 12px); height: 280px; border: 0; display: block; transform: translate(-8px, -8px) scale(0.97); transform-origin: 0 0; }
       @media (max-width: 767px) {
-        .tc-mobile-tabs { display: flex; }
+        .tc-icon-tab { display: inline-flex; }
         .tc-widget-grid { grid-template-columns: 1fr; }
         .tc-widget-grid[data-mob-tab="partite"] .tc-col-classifica { display: none; }
         .tc-widget-grid[data-mob-tab="classifica"] .tc-col-partite { display: none; }
@@ -60,6 +75,8 @@
         .tc-frame-match { width: calc(210% + 16px); height: 255px; transform: translate(-6px, -6px) scale(0.48); transform-origin: 0 0; }
         .tc-frame-wrap-class { height: 700px; }
         .tc-frame-class { width: 106.4%; height: 745px; transform: scale(0.94); transform-origin: 0 0; }
+        .tc-zoom-wrap { height: 235px; }
+        .tc-zoom-frame { width: calc(113.7% + 10px); height: 270px; transform: translate(-8px, -8px) scale(0.88); transform-origin: 0 0; }
       }
     `;
     document.head.appendChild(st);
@@ -105,7 +122,7 @@
 
     let psData = {
       info: {
-        campionato: 'Terza Categoria — Girone Treviso',
+        campionato: 'Prima Squadra - 3^ Categoria',
         linkClassifica: '',
         ultimoRisultato: '',
         prossimaPartita: ''
@@ -114,21 +131,42 @@
     let promemoria = [];
     let radar = [];
     let mobTab = 'partite';
+    let canConfigWidget = false;
 
     async function loadAll() {
       if (!isLiveMode()) {
+        canConfigWidget = true;
         draw();
         return;
       }
-      const [rPs, rPrm, rRad] = await Promise.all([
+      const [rMe, rPs, rPrm, rRad] = await Promise.all([
+        window.AS_API.callApi('auth.me', {}),
         window.AS_API.callApi('primaSquadra.get', {}),
         window.AS_API.callApi('promemoria.list', {}),
         window.AS_API.callApi('radar.list', {})
       ]);
+      const ruolo = (rMe && rMe.ok && rMe.user && rMe.user.ruolo) ? String(rMe.user.ruolo).toUpperCase() : '';
+      canConfigWidget = (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA');
       if (rPs.ok && rPs.data) psData = rPs.data;
       if (rPrm.ok && rPrm.data) promemoria = rPrm.data.promemoria || [];
       if (rRad.ok && rRad.data) radar = rRad.data.notizie || [];
       draw();
+    }
+
+    function openMatchZoomModal(title, url) {
+      if (!url) return;
+      const bodyHtml = `
+        <div class="tc-zoom-wrap">
+          <iframe src="${U.esc(url)}" class="tc-zoom-frame" scrolling="no" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+      `;
+      U.openModal({
+        title,
+        subtitle: 'Prima Squadra - 3^ Categoria',
+        bodyHtml,
+        footerHtml: `<a href="${U.esc(url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri su Tuttocampo ↗</a>`,
+        wide: true
+      });
     }
 
     function draw() {
@@ -143,55 +181,56 @@
       const aperti = promemoria.filter((p) => p.stato !== 'FATTO');
       const fatti = promemoria.filter((p) => p.stato === 'FATTO').slice(0, 4);
 
-      // --- 2. PRIMA SQUADRA: WIDGET TUTTOCAMPO (PC 2 COLONNE, MOBILE 2 TAB) ---
+      // --- 2. PRIMA SQUADRA: HEADER COMPATTO A ICONE + WIDGET TUTTOCAMPO ---
       psWrap.innerHTML = `
         <div class="card card-accent" id="dashPrimaSquadraCard">
-          <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
-            <div>
-              <h2 class="card-title" style="margin:0;">⚽ Prima Squadra — ${U.esc(info.campionato || 'Terza Categoria — Girone Treviso')}</h2>
-              <div class="muted" style="font-size:12px;">Risultati, prossima partita e classifica live (Tuttocampo)</div>
+          <div class="flex between" style="gap:8px;align-items:center;">
+            <div style="min-width:0;">
+              <h2 class="card-title" style="margin:0;">Prima Squadra - 3^ Categoria</h2>
+              <div class="muted" style="font-size:12px;">Risultati, prossima partita e classifica live</div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btnEditPsWidget">${hasAnyWidget ? 'Configura Widget' : 'Imposta Widget Tuttocampo'}</button>
+            <div class="tc-icon-bar">
+              ${hasAnyWidget ? `
+                <button type="button" class="tc-icon-btn tc-icon-tab ${mobTab === 'partite' ? 'active' : ''}" data-tc-tab="partite" title="Partite" aria-label="Partite">${ICON_MATCH}</button>
+                <button type="button" class="tc-icon-btn tc-icon-tab ${mobTab === 'classifica' ? 'active' : ''}" data-tc-tab="classifica" title="Classifica" aria-label="Classifica">${ICON_CLASS}</button>
+              ` : ''}
+              ${canConfigWidget ? `<button type="button" class="tc-icon-btn" id="btnEditPsWidget" title="Configura Widget" aria-label="Configura Widget">${ICON_GEAR}</button>` : ''}
+            </div>
           </div>
 
           <div class="mt-12">
             ${!hasAnyWidget
               ? `<div class="alert alert-info">
-                   <strong>Widget Tuttocampo non ancora collegati.</strong><br>
-                   Clicca su <strong>Imposta Widget Tuttocampo</strong> e incolla i codici <code>&lt;iframe&gt;</code> di <strong>Ultima partita</strong>, <strong>Prossima partita</strong> e <strong>Classifica</strong> presi da tuttocampo.it.
+                   <strong>Widget non ancora collegati.</strong><br>
+                   ${canConfigWidget ? 'Clicca sull\'icona ingranaggio in alto a destra per incollare i codici widget di Ultima partita, Prossima partita e Classifica.' : 'I widget della Prima Squadra non sono ancora stati configurati dalla Direzione.'}
                  </div>`
               : `
-                <div class="tc-mobile-tabs">
-                  <button type="button" class="btn btn-sm tc-tab-btn ${mobTab === 'partite' ? 'btn-primary' : 'btn-secondary'}" data-tc-tab="partite">⚽ Partite</button>
-                  <button type="button" class="btn btn-sm tc-tab-btn ${mobTab === 'classifica' ? 'btn-primary' : 'btn-secondary'}" data-tc-tab="classifica">📊 Classifica</button>
-                </div>
-
                 <div class="tc-widget-grid" id="tcWidgetGrid" data-mob-tab="${mobTab}">
                   <div class="tc-col-partite">
                     ${urlUltima
-                      ? `<div class="tc-box">
-                           <div class="tc-box-lbl">Ultima partita / Risultati</div>
+                      ? `<div class="tc-box" data-zoom-match="ultima" title="Tocca per ingrandire">
+                           <div class="tc-box-lbl"><span>Ultima partita</span><span style="opacity:.6;">⤢</span></div>
                            <div class="tc-frame-wrap-match"><iframe src="${U.esc(urlUltima)}" class="tc-frame-match" loading="lazy" scrolling="no" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
                          </div>`
                       : ''}
                     ${urlProssima
-                      ? `<div class="tc-box">
-                           <div class="tc-box-lbl">Prossima partita</div>
+                      ? `<div class="tc-box" data-zoom-match="prossima" title="Tocca per ingrandire">
+                           <div class="tc-box-lbl"><span>Prossima partita</span><span style="opacity:.6;">⤢</span></div>
                            <div class="tc-frame-wrap-match"><iframe src="${U.esc(urlProssima)}" class="tc-frame-match" loading="lazy" scrolling="no" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
                          </div>`
                       : ''}
                     ${(!urlUltima && !urlProssima)
-                      ? `<div class="muted" style="font-size:12.5px;padding:12px;border:1px dashed var(--border);border-radius:10px;">Nessun widget Partite impostato. Aggiungilo da "Configura Widget".</div>`
+                      ? `<div class="muted" style="font-size:12.5px;padding:12px;border:1px dashed var(--border);border-radius:10px;">Nessun widget Partite impostato.</div>`
                       : ''}
                   </div>
 
                   <div class="tc-col-classifica">
                     ${urlClassifica
                       ? `<div class="tc-box">
-                           <div class="tc-box-lbl">Classifica</div>
+                           <div class="tc-box-lbl"><span>Classifica</span></div>
                            <div class="tc-frame-wrap-class"><iframe src="${U.esc(urlClassifica)}" class="tc-frame-class" loading="lazy" scrolling="yes" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
                          </div>`
-                      : `<div class="muted" style="font-size:12.5px;padding:12px;border:1px dashed var(--border);border-radius:10px;">Nessun widget Classifica impostato. Aggiungilo da "Configura Widget".</div>`}
+                      : `<div class="muted" style="font-size:12.5px;padding:12px;border:1px dashed var(--border);border-radius:10px;">Nessun widget Classifica impostato.</div>`}
                   </div>
                 </div>
               `}
@@ -278,67 +317,74 @@
         </div>
       `;
 
-      // --- SWITCH TAB MOBILE (PARTITE / CLASSIFICA) ---
+      // --- SWITCH TAB MOBILE (ICONE PARTITE / CLASSIFICA) ---
       psWrap.querySelectorAll('[data-tc-tab]').forEach((btn) => {
         btn.addEventListener('click', () => {
           mobTab = btn.dataset.tcTab;
           const grid = U.$('tcWidgetGrid');
           if (grid) grid.setAttribute('data-mob-tab', mobTab);
           psWrap.querySelectorAll('[data-tc-tab]').forEach((b) => {
-            b.classList.toggle('btn-primary', b.dataset.tcTab === mobTab);
-            b.classList.toggle('btn-secondary', b.dataset.tcTab !== mobTab);
+            b.classList.toggle('active', b.dataset.tcTab === mobTab);
           });
         });
       });
 
-      // --- MODALE CONFIGURA 3 WIDGET TUTTOCAMPO ---
-      U.$('btnEditPsWidget').addEventListener('click', () => {
-        const bodyHtml = `
-          <div class="grid" style="gap:10px;">
-            <div>
-              <label class="label-sm">Titolo campionato</label>
-              <input class="input input-sm" id="psCamp" value="${U.esc(info.campionato || 'Terza Categoria — Girone Treviso')}">
-            </div>
-            <div>
-              <label class="label-sm">1. Widget Ultima Partita / Risultati (incolla &lt;iframe&gt; o link)</label>
-              <textarea class="input input-sm" id="psUltRaw" rows="2" placeholder="Incolla qui il codice widget Risultati / Ultima partita da Tuttocampo">${U.esc(urlUltima)}</textarea>
-            </div>
-            <div>
-              <label class="label-sm">2. Widget Prossima Partita (incolla &lt;iframe&gt; o link)</label>
-              <textarea class="input input-sm" id="psProsRaw" rows="2" placeholder="Incolla qui il codice widget Prossima partita da Tuttocampo">${U.esc(urlProssima)}</textarea>
-            </div>
-            <div>
-              <label class="label-sm">3. Widget Classifica (incolla &lt;iframe&gt; o link)</label>
-              <textarea class="input input-sm" id="psClassRaw" rows="2" placeholder="Incolla qui il codice widget Classifica da Tuttocampo">${U.esc(urlClassifica)}</textarea>
-            </div>
-            <div class="muted" style="font-size:11.5px;">Puoi incollare l'intero codice HTML copiato da Tuttocampo: lo script estrae automaticamente l'indirizzo corretto.</div>
-          </div>
-        `;
-        const m = U.openModal({
-          title: 'Configura Widget Tuttocampo',
-          bodyHtml,
-          footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="psSaveBtn">Salva Widget</button>',
-          wide: true
-        });
-        if (!m) return;
-        U.$('psSaveBtn').addEventListener('click', async () => {
-          const uUlt = extractWidgetUrl(U.$('psUltRaw').value);
-          const uPros = extractWidgetUrl(U.$('psProsRaw').value);
-          const uClass = extractWidgetUrl(U.$('psClassRaw').value);
-          if (!uUlt && !uPros && !uClass) {
-            U.toast('Incolla almeno un codice <iframe> o link valido di Tuttocampo.');
-            return;
-          }
-          const r = await window.AS_API.callApi('primaSquadra.saveInfo', {
-            campionato: U.$('psCamp').value.trim() || 'Terza Categoria — Girone Treviso',
-            ultimoRisultato: uUlt,
-            prossimaPartita: uPros,
-            linkClassifica: uClass
-          });
-          U.toast(r.ok ? 'Widget Tuttocampo salvati!' : r.error);
-          if (r.ok) { psData = r.data; m.close(); draw(); }
+      // --- POPUP ZOOM PARTITE AL CLIC ---
+      psWrap.querySelectorAll('[data-zoom-match]').forEach((box) => {
+        box.addEventListener('click', () => {
+          const tipo = box.dataset.zoomMatch;
+          if (tipo === 'ultima' && urlUltima) openMatchZoomModal('Ultima partita', urlUltima);
+          if (tipo === 'prossima' && urlProssima) openMatchZoomModal('Prossima partita', urlProssima);
         });
       });
+
+      // --- MODALE CONFIGURA WIDGET (SOLO DIREZIONE / SEGRETERIA) ---
+      const btnEditW = U.$('btnEditPsWidget');
+      if (btnEditW && canConfigWidget) {
+        btnEditW.addEventListener('click', () => {
+          const bodyHtml = `
+            <div class="grid" style="gap:10px;">
+              <div>
+                <label class="label-sm">1. Widget Ultima Partita / Risultati (incolla &lt;iframe&gt; o link)</label>
+                <textarea class="input input-sm" id="psUltRaw" rows="2" placeholder="Incolla qui il codice widget Risultati / Ultima partita">${U.esc(urlUltima)}</textarea>
+              </div>
+              <div>
+                <label class="label-sm">2. Widget Prossima Partita (incolla &lt;iframe&gt; o link)</label>
+                <textarea class="input input-sm" id="psProsRaw" rows="2" placeholder="Incolla qui il codice widget Prossima partita">${U.esc(urlProssima)}</textarea>
+              </div>
+              <div>
+                <label class="label-sm">3. Widget Classifica (incolla &lt;iframe&gt; o link)</label>
+                <textarea class="input input-sm" id="psClassRaw" rows="2" placeholder="Incolla qui il codice widget Classifica">${U.esc(urlClassifica)}</textarea>
+              </div>
+              <div class="muted" style="font-size:11.5px;">Puoi incollare l'intero codice HTML copiato da Tuttocampo: lo script estrae automaticamente l'indirizzo corretto.</div>
+            </div>
+          `;
+          const m = U.openModal({
+            title: 'Configura Widget Prima Squadra',
+            bodyHtml,
+            footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="psSaveBtn">Salva Widget</button>',
+            wide: true
+          });
+          if (!m) return;
+          U.$('psSaveBtn').addEventListener('click', async () => {
+            const uUlt = extractWidgetUrl(U.$('psUltRaw').value);
+            const uPros = extractWidgetUrl(U.$('psProsRaw').value);
+            const uClass = extractWidgetUrl(U.$('psClassRaw').value);
+            if (!uUlt && !uPros && !uClass) {
+              U.toast('Incolla almeno un codice <iframe> o link valido.');
+              return;
+            }
+            const r = await window.AS_API.callApi('primaSquadra.saveInfo', {
+              campionato: 'Prima Squadra - 3^ Categoria',
+              ultimoRisultato: uUlt,
+              prossimaPartita: uPros,
+              linkClassifica: uClass
+            });
+            U.toast(r.ok ? 'Widget salvati!' : r.error);
+            if (r.ok) { psData = r.data; m.close(); draw(); }
+          });
+        });
+      }
 
       // --- EVENTI PROMEMORIA ---
       U.$('btnAddPromemoria').addEventListener('click', () => {

@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend v2.9.0 — Dashboard Pro (Header compatto a icone + Popup Zoom Partite + Promemoria + Radar)
+ * Modulo Frontend v2.9.1 — Dashboard Pro (Header compatto a icone + Popup Zoom Partite + Promemoria + Radar)
  * Ordine Dashboard (dall'alto verso il basso):
  *  1. Compleanni (Oggi & Prossimi 7 giorni)
  *  2. Prima Squadra - 3^ Categoria (Widget Tuttocampo: PC affiancati, Mobile icone compatte + Popup ingrandimento)
@@ -42,6 +42,16 @@
     const st = document.createElement('style');
     st.id = 'dashProResponsiveCss';
     st.textContent = `
+      /* Fix iPhone PWA: niente scroll orizzontale + safe-area Dynamic Island / Notch */
+      html, body { overflow-x: hidden !important; max-width: 100% !important; overscroll-behavior-x: none; }
+      #viewRoot, .main, .app-shell, .content { overflow-x: hidden !important; max-width: 100% !important; }
+      .topbar, header.topbar {
+        padding-top: calc(env(safe-area-inset-top, 0px) + 10px) !important;
+        height: auto !important;
+        min-height: calc(56px + env(safe-area-inset-top, 0px)) !important;
+      }
+      .tc-widget-grid > *, .tc-col-partite > * { min-width: 0 !important; max-width: 100% !important; }
+
       .tc-icon-bar { display: flex; align-items: center; gap: 6px; }
       .tc-icon-btn {
         display: inline-flex; align-items: center; justify-content: center;

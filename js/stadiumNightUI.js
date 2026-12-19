@@ -1,5 +1,5 @@
 /**
- * Modulo UI v3.0 — Stadium Night + Neon Pulse Nav + Icone Premium Duotone
+ * Modulo UI v3.1 — Stadium Night + Neon Pulse Nav + Icone Premium Duotone
  * ASD Arten Seren Calcio — Restyling grafico non invasivo (drop-in)
  *
  * Funzionalità incluse:
@@ -36,26 +36,25 @@
   // ============================================================================
   const SECTION_ARTS = {
     home: {
-      label: 'Stadio & Club',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      label: 'Club & Dashboard',
+      svg: `<svg viewBox="0 0 120 76" width="110" height="70" fill="none" aria-hidden="true">
         <defs>
-          <linearGradient id="snGradHome" x1="0" y1="0" x2="120" y2="72" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stop-color="#FF8A2B"/><stop offset="100%" stop-color="#FF4D00"/>
+          <linearGradient id="snGradHome" x1="20" y1="6" x2="100" y2="70" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#FFA347"/><stop offset="100%" stop-color="#FF5500"/>
           </linearGradient>
         </defs>
-        <path d="M12 58 Q60 36 108 58" stroke="url(#snGradHome)" stroke-width="2" stroke-linecap="round" opacity="0.85"/>
-        <ellipse cx="60" cy="54" rx="22" ry="7" stroke="#FF6A00" stroke-width="1.5" opacity="0.55"/>
-        <path d="M24 52 L24 20 M16 20 L32 20 M19 20 L38 46" stroke="#FF8A2B" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
-        <path d="M96 52 L96 20 M88 20 L104 20 M101 20 L82 46" stroke="#FF8A2B" stroke-width="1.6" stroke-linecap="round" opacity="0.8"/>
-        <circle cx="24" cy="17" r="3" fill="#FF6A00"/>
-        <circle cx="96" cy="17" r="3" fill="#FF6A00"/>
-        <circle cx="60" cy="30" r="9" stroke="#FF6A00" stroke-width="1.8" fill="#FF6A00" fill-opacity="0.12"/>
-        <path d="M60 25l3.2 2.3-1.2 3.7h-4l-1.2-3.7L60 25z" stroke="#FF9B42" stroke-width="1.3"/>
+        <!-- Scudo societario neon con pallone centrale -->
+        <path d="M60 8 L90 19 V39 C90 54 76 64 60 69 C44 64 30 54 30 39 V19 L60 8 Z" stroke="url(#snGradHome)" stroke-width="2.3" fill="#FF6A00" fill-opacity="0.12" stroke-linejoin="round"/>
+        <path d="M60 13.5 L84 22.5 V38.5 C84 50 73 58.5 60 63 C47 58.5 36 50 36 38.5 V22.5 L60 13.5 Z" stroke="#FF8A2B" stroke-width="1.1" opacity="0.5"/>
+        <!-- Pallone da calcio nitido al centro dello scudo -->
+        <circle cx="60" cy="37" r="12.5" stroke="#FFA347" stroke-width="2.1" fill="#FF6A00" fill-opacity="0.16"/>
+        <path d="M60 29.8 L65.2 33.6 L63.2 39.8 H56.8 L54.8 33.6 L60 29.8 Z" stroke="#FFFFFF" stroke-width="1.4" fill="#FF6A00" fill-opacity="0.35"/>
+        <path d="M60 29.8 V24.8 M65.2 33.6 L71 31.8 M63.2 39.8 L67.2 45.2 M56.8 39.8 L52.8 45.2 M54.8 33.6 L49 31.8" stroke="#FFB066" stroke-width="1.3" stroke-linecap="round"/>
       </svg>`
     },
     atleti: {
       label: 'Calciatore Neon',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      svg: `<svg viewBox="0 0 120 72" width="110" height="66" fill="none" aria-hidden="true">
         <defs>
           <linearGradient id="snGradAtl" x1="15" y1="6" x2="105" y2="66" gradientUnits="userSpaceOnUse">
             <stop offset="0%" stop-color="#FFA347"/><stop offset="100%" stop-color="#FF5500"/>
@@ -77,14 +76,14 @@
     },
     visite: {
       label: 'Idoneità Medica',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      svg: `<svg viewBox="0 0 120 72" width="110" height="66" fill="none" aria-hidden="true">
         <path d="M60 60s-24-13.5-28.5-27.5C28 21.5 35.5 13 45.5 13c5.8 0 10.6 3 14.5 7.5C63.9 16 68.7 13 74.5 13c10 0 17.5 8.5 14 19.5C84 46.5 60 60 60 60z" stroke="#FF6A00" stroke-width="2" fill="#FF6A00" fill-opacity="0.12"/>
         <path d="M18 36 H42 L48 24 L56 47 L64 29 L69 36 H102" stroke="#FFA347" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
       </svg>`
     },
     famiglie: {
       label: 'Famiglie & Genitori',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      svg: `<svg viewBox="0 0 120 72" width="110" height="66" fill="none" aria-hidden="true">
         <circle cx="42" cy="24" r="6.5" stroke="#FF8A2B" stroke-width="2" fill="#FF6A00" fill-opacity="0.15"/>
         <circle cx="78" cy="24" r="6.5" stroke="#FF8A2B" stroke-width="2" fill="#FF6A00" fill-opacity="0.15"/>
         <circle cx="60" cy="32" r="5" stroke="#FFB066" stroke-width="2" fill="#FF6A00" fill-opacity="0.22"/>
@@ -95,7 +94,7 @@
     },
     pagamenti: {
       label: 'Quote & Ricevute',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      svg: `<svg viewBox="0 0 120 72" width="110" height="66" fill="none" aria-hidden="true">
         <rect x="24" y="14" width="72" height="44" rx="8" stroke="#FF6A00" stroke-width="2" fill="#FF6A00" fill-opacity="0.12"/>
         <path d="M24 27h72" stroke="#FF8A2B" stroke-width="2"/>
         <path d="M36 42h22M36 49h14" stroke="#FFB066" stroke-width="2" stroke-linecap="round"/>
@@ -105,7 +104,7 @@
     },
     materiale: {
       label: 'Kit & Materiale',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      svg: `<svg viewBox="0 0 120 72" width="110" height="66" fill="none" aria-hidden="true">
         <path d="M46 14 L60 21 L74 14 L92 25 L84 40 L76 36 V60 H44 V36 L36 40 L28 25 L46 14 Z" stroke="#FF6A00" stroke-width="2.1" stroke-linejoin="round" fill="#FF6A00" fill-opacity="0.14"/>
         <path d="M60 21 V36" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round"/>
         <path d="M52 46 H68" stroke="#FFB066" stroke-width="2" stroke-linecap="round"/>
@@ -113,7 +112,7 @@
     },
     economia: {
       label: 'Economia & Tesoreria',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      svg: `<svg viewBox="0 0 120 72" width="110" height="66" fill="none" aria-hidden="true">
         <path d="M20 58 H100" stroke="#FF6A00" stroke-width="1.8" stroke-linecap="round" opacity="0.6"/>
         <rect x="28" y="38" width="12" height="20" rx="3" stroke="#FF6A00" stroke-width="1.8" fill="#FF6A00" fill-opacity="0.14"/>
         <rect x="48" y="28" width="12" height="30" rx="3" stroke="#FF8A2B" stroke-width="1.8" fill="#FF6A00" fill-opacity="0.22"/>
@@ -124,7 +123,7 @@
     },
     altro: {
       label: 'Area Tecnica & Config',
-      svg: `<svg viewBox="0 0 120 72" width="84" height="50" fill="none" aria-hidden="true">
+      svg: `<svg viewBox="0 0 120 72" width="110" height="66" fill="none" aria-hidden="true">
         <rect x="22" y="14" width="76" height="44" rx="7" stroke="#FF6A00" stroke-width="1.9" fill="#FF6A00" fill-opacity="0.10"/>
         <path d="M60 14 V58" stroke="#FF6A00" stroke-width="1.5" opacity="0.6"/>
         <circle cx="60" cy="36" r="9" stroke="#FF8A2B" stroke-width="1.6"/>
@@ -152,21 +151,23 @@
         background-attachment: fixed !important;
       }
 
-      /* --- TOPBAR STADIUM NIGHT --- */
+      /* --- TOPBAR STADIUM NIGHT (PIÙ ALTA, CENTRATA E SENZA BADGE RUOLO) --- */
       .topbar, header.topbar {
         position: sticky !important;
         top: 0;
         z-index: 40;
+        display: flex !important;
+        align-items: center !important;
         background:
-          radial-gradient(80% 130% at 88% 0%, rgba(255, 106, 0, 0.24) 0%, rgba(255, 106, 0, 0) 70%),
-          linear-gradient(180deg, rgba(20, 23, 30, 0.96) 0%, rgba(13, 15, 20, 0.94) 100%) !important;
+          radial-gradient(75% 140% at 90% 50%, rgba(255, 106, 0, 0.24) 0%, rgba(255, 106, 0, 0) 68%),
+          linear-gradient(180deg, rgba(20, 23, 30, 0.97) 0%, rgba(13, 15, 20, 0.95) 100%) !important;
         backdrop-filter: blur(14px);
         -webkit-backdrop-filter: blur(14px);
-        border-bottom: 1px solid rgba(255, 106, 0, 0.28) !important;
-        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45), 0 1px 0 rgba(255, 106, 0, 0.18) !important;
-        padding: calc(env(safe-area-inset-top, 0px) + 10px) 14px 12px 14px !important;
+        border-bottom: 1px solid rgba(255, 106, 0, 0.30) !important;
+        box-shadow: 0 8px 26px rgba(0, 0, 0, 0.48), 0 1px 0 rgba(255, 106, 0, 0.18) !important;
+        padding: calc(env(safe-area-inset-top, 0px) + 15px) 118px 15px 16px !important;
         height: auto !important;
-        min-height: calc(68px + env(safe-area-inset-top, 0px)) !important;
+        min-height: calc(96px + env(safe-area-inset-top, 0px)) !important;
         overflow: hidden;
       }
 
@@ -218,40 +219,43 @@
       }
 
       #topbarTitle {
-        font-size: 20px !important;
+        font-size: 23px !important;
         font-weight: 800 !important;
-        letter-spacing: -0.2px;
+        letter-spacing: -0.3px;
         color: #FFFFFF !important;
-        line-height: 1.15 !important;
+        line-height: 1.18 !important;
+        margin: 2px 0 !important;
+      }
+      #topbarSub, .topbar-sub {
+        font-size: 12.5px !important;
+        color: #A8B0BA !important;
+        font-weight: 600 !important;
+        letter-spacing: 0.3px;
       }
 
-      /* Grafica neon di sezione nella topbar */
+      /* Grafica neon di sezione nella topbar (grande e centrata a destra) */
       .sn-header-art {
         position: absolute;
-        right: 104px;
-        bottom: 2px;
+        right: 12px;
+        top: calc(50% + (env(safe-area-inset-top, 0px) / 2));
+        transform: translateY(-50%);
         pointer-events: none;
-        opacity: 0.78;
-        filter: drop-shadow(0 0 10px rgba(255, 106, 0, 0.42));
+        opacity: 0.94;
+        filter: drop-shadow(0 0 12px rgba(255, 106, 0, 0.48));
         transition: opacity .25s ease, transform .25s ease;
         z-index: 1;
       }
       @media (max-width: 480px) {
         .sn-header-art {
-          right: 88px;
-          bottom: 4px;
-          transform: scale(0.84);
-          transform-origin: right bottom;
+          right: 8px;
+          transform: translateY(-50%) scale(0.95);
+          transform-origin: right center;
         }
       }
 
-      /* Badge ruolo nella topbar */
-      .topbar .badge, header.topbar .badge, .role-pill {
-        position: relative;
-        z-index: 2;
-        border: 1px solid rgba(255, 106, 0, 0.55) !important;
-        background: rgba(255, 106, 0, 0.14) !important;
-        box-shadow: 0 0 14px rgba(255, 106, 0, 0.22);
+      /* Nasconde il badge ruolo (es. DIREZIONE) nella topbar per lasciare respiro all'icona neon */
+      .topbar .badge, header.topbar .badge, .topbar .role-pill, header.topbar .role-pill, #topbarRole, #roleBadge {
+        display: none !important;
       }
 
       /* --- CARD STADIUM NIGHT --- */
@@ -390,25 +394,40 @@
 
     // 1. Inserisci/aggiorna la riga brand "ASD ARTEN SEREN" sopra il titolo di pagina
     const titleParent = titleEl.parentElement;
-    if (titleParent && !titleParent.querySelector('.sn-brand-row')) {
+    if (titleParent) {
       const subEl = titleParent.querySelector('#topbarSub, .topbar-sub, .muted');
       let stagioneText = 'Stagione 2026/2027';
+
+      // Pulisce SEMPRE l'eventuale "Stagione 20XX/20XX ·" ripetuto dal sottotitolo
       if (subEl) {
         const rawSub = subEl.textContent || '';
         const m = rawSub.match(/Stagione\s+20\d{2}\s*\/\s*20\d{2}/i);
         if (m) {
           stagioneText = m[0];
-          const cleanedSub = rawSub.replace(/Stagione\s+20\d{2}\s*\/\s*20\d{2}\s*[·\-•]?\s*/i, '').trim();
-          if (cleanedSub) subEl.textContent = cleanedSub;
+          const cleanedSub = rawSub
+            .replace(/Stagione\s+20\d{2}\s*\/\s*20\d{2}/gi, '')
+            .replace(/^[\s·\-•|]+/, '')
+            .replace(/[\s·\-•|]+$/, '')
+            .trim();
+          if (subEl.textContent !== cleanedSub) subEl.textContent = cleanedSub;
         }
       }
-      const brandRow = document.createElement('div');
-      brandRow.className = 'sn-brand-row';
-      brandRow.innerHTML = `
-        <span class="sn-brand-name"><span class="sn-brand-dot"></span>ASD ARTEN SEREN</span>
-        <span class="sn-season-pill">${stagioneText}</span>
-      `;
-      titleParent.insertBefore(brandRow, titleEl);
+
+      let brandRow = titleParent.querySelector('.sn-brand-row');
+      if (!brandRow) {
+        brandRow = document.createElement('div');
+        brandRow.className = 'sn-brand-row';
+        brandRow.innerHTML = `
+          <span class="sn-brand-name"><span class="sn-brand-dot"></span>ASD ARTEN SEREN</span>
+          <span class="sn-season-pill">${stagioneText}</span>
+        `;
+        titleParent.insertBefore(brandRow, titleEl);
+      } else {
+        const pill = brandRow.querySelector('.sn-season-pill');
+        if (pill && stagioneText && pill.textContent !== stagioneText) {
+          pill.textContent = stagioneText;
+        }
+      }
     }
 
     // 2. Aggiorna la grafica neon in base alla pagina attiva

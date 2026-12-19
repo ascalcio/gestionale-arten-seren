@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend v2.8.1 — Dashboard Pro (Widget Tuttocampo Responsive + Promemoria + Radar)
+ * Modulo Frontend v2.8.2 — Dashboard Pro (Widget Tuttocampo Responsive + Promemoria + Radar)
  * Ordine Dashboard (dall'alto verso il basso):
  *  1. Compleanni (Oggi & Prossimi 7 giorni)
  *  2. Prima Squadra — Terza Categoria — Girone Treviso (Widget Tuttocampo: PC affiancati, Mobile 2 tab compatte)
@@ -44,11 +44,17 @@
       .tc-col-partite { display: grid; gap: 12px; }
       .tc-box { width: 100%; border-radius: 10px; overflow: hidden; border: 1px solid var(--border); background: #fff; }
       .tc-box-lbl { background: var(--bg-input); color: var(--text-muted, #9BA1A6); font-size: 11px; font-weight: 700; text-transform: uppercase; padding: 5px 10px; border-bottom: 1px solid var(--border); }
+      .tc-frame-wrap-match { width: 100%; height: 220px; overflow: hidden; background: #fff; }
+      .tc-frame-match { width: 108.7%; height: 240px; border: 0; display: block; transform: scale(0.92); transform-origin: 0 0; }
+      .tc-frame-wrap-class { width: 100%; height: 670px; overflow: hidden; background: #fff; }
+      .tc-frame-class { width: 100%; height: 670px; border: 0; display: block; }
       @media (max-width: 767px) {
         .tc-mobile-tabs { display: flex; }
         .tc-widget-grid { grid-template-columns: 1fr; }
         .tc-widget-grid[data-mob-tab="partite"] .tc-col-classifica { display: none; }
         .tc-widget-grid[data-mob-tab="classifica"] .tc-col-partite { display: none; }
+        .tc-frame-wrap-class { height: 640px; }
+        .tc-frame-class { width: 106.4%; height: 680px; transform: scale(0.94); transform-origin: 0 0; }
       }
     `;
     document.head.appendChild(st);
@@ -159,13 +165,13 @@
                     ${urlUltima
                       ? `<div class="tc-box">
                            <div class="tc-box-lbl">Ultima partita / Risultati</div>
-                           <iframe src="${U.esc(urlUltima)}" style="width:100%;height:180px;border:0;display:block;" loading="lazy" scrolling="yes" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                           <div class="tc-frame-wrap-match"><iframe src="${U.esc(urlUltima)}" class="tc-frame-match" loading="lazy" scrolling="no" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
                          </div>`
                       : ''}
                     ${urlProssima
                       ? `<div class="tc-box">
                            <div class="tc-box-lbl">Prossima partita</div>
-                           <iframe src="${U.esc(urlProssima)}" style="width:100%;height:180px;border:0;display:block;" loading="lazy" scrolling="yes" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                           <div class="tc-frame-wrap-match"><iframe src="${U.esc(urlProssima)}" class="tc-frame-match" loading="lazy" scrolling="no" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
                          </div>`
                       : ''}
                     ${(!urlUltima && !urlProssima)
@@ -177,7 +183,7 @@
                     ${urlClassifica
                       ? `<div class="tc-box">
                            <div class="tc-box-lbl">Classifica</div>
-                           <iframe src="${U.esc(urlClassifica)}" style="width:100%;height:660px;border:0;display:block;" loading="lazy" scrolling="yes" referrerpolicy="no-referrer-when-downgrade"></iframe>
+                           <div class="tc-frame-wrap-class"><iframe src="${U.esc(urlClassifica)}" class="tc-frame-class" loading="lazy" scrolling="yes" referrerpolicy="no-referrer-when-downgrade"></iframe></div>
                          </div>`
                       : `<div class="muted" style="font-size:12.5px;padding:12px;border:1px dashed var(--border);border-radius:10px;">Nessun widget Classifica impostato. Aggiungilo da "Configura Widget".</div>`}
                   </div>

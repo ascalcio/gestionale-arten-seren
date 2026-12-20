@@ -869,6 +869,17 @@
   // =========================================================================
   // VISTA DEDICATA: PAGAMENTI (Operativa — Quote Iscrizioni + Materiale)
   // =========================================================================
+  const CALL_SVG_F3 = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="display:block;" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>';
+
+  function cleanTelHrefF3(tel) {
+    const digits = String(tel || '').replace(/[^\d+]/g, '');
+    return digits ? 'tel:' + digits : '';
+  }
+
+  function isMobileDeviceF3() {
+    return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  }
+
   const WA_SVG_F3 = '<svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor" style="display:block;" aria-hidden="true"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 28.9l6.678-1.752a12.75 12.75 0 0 0 6.226 1.616h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.634-3.75-9.052A12.715 12.715 0 0 0 16.004 3.2zm0 23.384h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.964 1.04 1.058-3.864-.252-.4a10.56 10.56 0 0 1-1.622-5.65c0-5.854 4.764-10.618 10.624-10.618 2.836 0 5.502 1.106 7.506 3.112a10.55 10.55 0 0 1 3.106 7.51c-.002 5.856-4.766 10.62-10.66 10.62zm5.822-7.952c-.318-.16-1.886-.93-2.178-1.036-.292-.106-.504-.16-.716.16-.212.318-.824 1.036-1.01 1.248-.186.212-.372.238-.69.08-.318-.16-1.344-.496-2.56-1.58-.946-.844-1.586-1.888-1.772-2.206-.186-.318-.02-.49.14-.648.144-.142.318-.372.478-.558.16-.186.212-.318.318-.53.106-.212.054-.398-.026-.558-.08-.16-.716-1.726-.982-2.364-.258-.622-.522-.538-.716-.548-.186-.01-.398-.012-.61-.012-.212 0-.558.08-.85.398-.292.318-1.116 1.09-1.116 2.656s1.142 3.08 1.302 3.292c.16.212 2.248 3.432 5.446 4.812.76.328 1.354.524 1.816.672.764.242 1.458.208 2.008.126.612-.092 1.886-.77 2.152-1.514.266-.744.266-1.382.186-1.514-.08-.132-.292-.212-.61-.372z"/></svg>';
 
   async function renderPagamenti(root, ctx) {
@@ -1057,7 +1068,10 @@
         const phone = tel || prompt('Numero di telefono WhatsApp:', '');
         if (!phone) return;
         const url = U.makeWhatsAppUrl(phone, waMsg);
-        if (url) window.open(url, '_blank', 'noopener');
+        if (url) {
+          if (isMobileDeviceF3()) window.location.href = url;
+          else window.open(url, '_blank', 'noopener');
+        }
       });
     }
 
@@ -1125,7 +1139,10 @@
                           ${g.totResiduo > 0 ? `<strong class="mono" style="color:#FBBF24;">Residuo tot: ${U.euro(g.totResiduo)}</strong>` : '<span style="color:#4ADE80;font-weight:700;">Tutto saldato</span>'}
                         </div>
                       </div>
-                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="as-wa-btn" title="Promemoria WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
+                      ${(tel || waUrl) ? `<div class="as-action-btns" onclick="event.stopPropagation()">
+                        ${cleanTelHrefF3(tel) ? `<a href="${cleanTelHrefF3(tel)}" class="as-call-btn" title="Chiama" onclick="event.stopPropagation(); return confirm('Vuoi chiamare ${U.esc(r.nomeCompleto)} (${U.esc(tel)})?');">${CALL_SVG_F3}</a>` : ''}
+                        ${waUrl ? `<a href="${waUrl}" ${isMobileDeviceF3() ? '' : 'target="_blank" rel="noopener"'} class="as-wa-btn" title="Promemoria WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
+                      </div>` : ''}
                     </div>
                     <div class="as-badges-wrap">
                       <span class="as-sem ${g.semIsc.cls}"><span class="as-sem-dot"></span>${U.esc(g.semIsc.label)}</span>
@@ -1143,7 +1160,8 @@
         U.$('pagSortSel').addEventListener('change', () => { sortBy = U.$('pagSortSel').value; draw(); });
         pane.querySelectorAll('[data-pfi]').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.pfi; draw(); }));
         U.$('btnPagLibero').addEventListener('click', () => openRegistraPagamentoModal({}, ctx, () => renderPagamenti(root, ctx)));
-        pane.querySelectorAll('[data-open-pag]').forEach((rowEl) => rowEl.addEventListener('click', () => {
+        pane.querySelectorAll('[data-open-pag]').forEach((rowEl) => rowEl.addEventListener('click', (e) => {
+          if (e.target && e.target.closest('a, button, .as-action-btns, .as-wa-btn, .as-call-btn')) return;
           const g = giocatori.find((x) => x.isc.idIscrizione === rowEl.dataset.openPag);
           if (!g) return;
           rowEl.classList.add('as-row-loading');

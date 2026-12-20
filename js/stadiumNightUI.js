@@ -1,5 +1,5 @@
 /**
- * Modulo UI v3.1 — Stadium Night + Neon Pulse Nav + Icone Premium Duotone
+ * Modulo UI v3.2 — Stadium Night + Neon Pulse Nav + Icone Premium Duotone
  * ASD Arten Seren Calcio — Restyling grafico non invasivo (drop-in)
  *
  * Funzionalità incluse:
@@ -387,6 +387,37 @@
     return null;
   }
 
+
+  // Sostituisce "Famiglie" con "Pagamenti" nel menu inferiore iniziale (Famiglie resta in Altro)
+  function swapBottomNavFamiglieToPagamenti() {
+    const bnav = document.querySelector('.bottom-nav, nav.bottom-nav, .mobile-nav, .tabbar');
+    if (!bnav) return;
+    const items = bnav.querySelectorAll('button, a');
+    items.forEach((el) => {
+      if (el.dataset.snSwappedPag) return;
+      const raw = ((el.dataset && (el.dataset.view || el.dataset.nav || el.dataset.route)) || el.textContent || '').toLowerCase();
+      if (/famigl|genitor/i.test(raw)) {
+        el.dataset.snSwappedPag = '1';
+        if (el.dataset.view) el.dataset.view = 'pagamenti';
+        if (el.dataset.nav) el.dataset.nav = 'pagamenti';
+        if (el.dataset.route) el.dataset.route = 'pagamenti';
+        el.setAttribute('aria-label', 'Pagamenti');
+        // Aggiorna testo etichetta mantenendo la struttura
+        const labelEl = el.querySelector('span:last-child, .label, .nav-label');
+        if (labelEl && /famigl|genitor/i.test(labelEl.textContent || '')) {
+          labelEl.textContent = 'Pagamenti';
+        } else {
+          el.childNodes.forEach((n) => {
+            if (n.nodeType === 3 && /famigl|genitor/i.test(n.textContent || '')) {
+              n.textContent = 'Pagamenti';
+            }
+          });
+        }
+        delete el.dataset.snIconApplied;
+      }
+    });
+  }
+
   function upgradeTopbar() {
     const topbar = document.querySelector('.topbar, header.topbar');
     const titleEl = document.getElementById('topbarTitle');
@@ -506,6 +537,7 @@
     rafPending = true;
     requestAnimationFrame(() => {
       rafPending = false;
+      swapBottomNavFamiglieToPagamenti();
       upgradeTopbar();
       upgradeNavIcons();
       upgradeCategoryBadges();

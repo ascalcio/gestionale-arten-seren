@@ -111,12 +111,15 @@
       .as-clist { display: flex; flex-direction: column; gap: 7px; }
       .as-crow {
         display: flex; align-items: center; justify-content: space-between; gap: 10px;
-        padding: 9px 11px; border-radius: 11px;
-        background: rgba(255, 255, 255, 0.025);
-        border: 1px solid rgba(255, 255, 255, 0.07);
+        padding: 10px 12px; border-radius: 11px;
+        background: rgba(255, 255, 255, 0.028);
+        border: 1px solid rgba(255, 255, 255, 0.08);
         cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .1s ease;
         min-width: 0;
       }
+      .as-crow-stack { flex-direction: column; align-items: stretch; gap: 7px; }
+      .as-crow-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+      .as-badges-wrap { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; }
       .as-crow:active { transform: scale(0.99); }
       .as-crow:hover { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 106, 0, 0.35); }
       .as-crow.as-row-loading {
@@ -208,24 +211,58 @@
 
   function getVisitaSemaforo(a) {
     const scad = a.scadenzaVisita || '';
-    if (!scad) return { cls: 'as-sem-err', short: 'Vis.', full: 'Assente' };
+    if (!scad) return { cls: 'as-sem-err', label: 'Visita mancante', full: 'Assente' };
     const t = new Date(); t.setHours(0, 0, 0, 0);
     const d = new Date(scad + 'T00:00:00');
-    if (isNaN(d.getTime())) return { cls: 'as-sem-err', short: 'Vis.', full: 'Assente' };
+    if (isNaN(d.getTime())) return { cls: 'as-sem-err', label: 'Visita mancante', full: 'Assente' };
     const gg = Math.round((d - t) / 86400000);
-    if (gg < 0) return { cls: 'as-sem-err', short: 'Vis.', full: 'Scaduta' };
-    if (gg < 30) return { cls: 'as-sem-err', short: 'Vis.', full: `${gg}gg` };
-    if (gg <= 60) return { cls: 'as-sem-warn', short: 'Vis.', full: `${gg}gg` };
-    return { cls: 'as-sem-ok', short: 'Vis.', full: U.fmtDataIta(scad) };
+    if (gg < 0) return { cls: 'as-sem-err', label: 'Visita scaduta', full: 'Scaduta' };
+    if (gg < 30) return { cls: 'as-sem-err', label: `Visita (${gg}gg)`, full: `${gg}gg` };
+    if (gg <= 60) return { cls: 'as-sem-warn', label: `Visita (${gg}gg)`, full: `${gg}gg` };
+    return { cls: 'as-sem-ok', label: 'Visita valida', full: U.fmtDataIta(scad) };
   }
 
-  function getPagamentoSemaforo(a) {
-    const dovuto = Number(a.importoDovutoFamiglia || 0);
-    const residuo = Number(a.residuoFamiglia !== undefined ? a.residuoFamiglia : dovuto);
-    const pagato = Number(a.importoPagato !== undefined ? a.importoPagato : Math.max(0, dovuto - residuo));
-    if (dovuto <= 0 || residuo <= 0) return { cls: 'as-sem-ok', short: 'Pag.', full: 'Saldato' };
-    if (pagato > 0 && residuo > 0) return { cls: 'as-sem-warn', short: 'Pag.', full: 'Parziale' };
-    return { cls: 'as-sem-err', short: 'Pag.', full: 'Da pagare' };
+  function getTesseramentoSemaforo(a) {
+    const ente = a.enteTesseramento === 'AICS' ? 'AICS' : 'FIGC';
+    if (a.statoTesseramento === 'TESSERATO') return { cls: 'as-sem-ok', label: `Tesserato ${ente}` };
+    if (a.statoTesseramento === 'IN_CORSO') return { cls: 'as-sem-warn', label: `Tess. in corso` };
+    return { cls: 'as-sem-err', label: `Da tesserare ${ente}` };
+  }
+
+  function getMaterialeSemaforo(ordiniAtl) {
+    const attivi = (ordiniAtl || []).filter((o) => o.statoOrdine !== 'ANNULLATO');
+    if (attivi.length === 0) return null;
+    const tuttiCons = attivi.every((o) => o.statoOrdine === 'CONSEGNATO');
+    if (tuttiCons) return { cls: 'as-sem-ok', label: 'Materiale consegnato' };
+    return { cls: 'as-sem-warn', label: 'Materiale ordinato' };
+  }
+
+  function getPagamentoGlobaleSemaforo(a, ordiniAtl, pagExtraAtl) {
+    const dovIsc = Number(a.importoDovutoFamiglia || 0);
+    const resIsc = Number(a.residuoFamiglia !== undefined ? a.residuoFamiglia : dovIsc);
+    const pagIsc = Number(a.importoPagato !== undefined ? a.importoPagato : Math.max(0, dovIsc - resIsc));
+
+    let dovMat = 0, resMat = 0, pagMat = 0;
+    (ordiniAtl || []).filter((o) => o.statoOrdine !== 'ANNULLATO').forEach((o) => {
+      const d = Number(o.importoDovutoFamiglia !== undefined ? o.importoDovutoFamiglia : (o.importoDovuto || o.residuoFamiglia || 0));
+      const r = Number(o.residuoFamiglia || 0);
+      dovMat += d;
+      resMat += r;
+      pagMat += Math.max(0, d - r);
+    });
+
+    let resExt = 0, pagExt = 0;
+    (pagExtraAtl || []).forEach((p) => {
+      if (p.stato !== 'ANNULLATO') pagExt += Number(p.importoPagato || 0);
+    });
+
+    const totDov = dovIsc + dovMat + resExt;
+    const totRes = resIsc + resMat + resExt;
+    const totPag = pagIsc + pagMat + pagExt;
+
+    if (totDov <= 0 || totRes <= 0) return { cls: 'as-sem-ok', label: 'Pagamenti OK', totRes: 0 };
+    if (totPag > 0 && totRes > 0) return { cls: 'as-sem-warn', label: `Pagamenti parziali`, totRes };
+    return { cls: 'as-sem-err', label: `Pagamenti da saldare`, totRes };
   }
 
   function getAtletaTel(a) {
@@ -320,8 +357,27 @@
   async function renderAtleti(root, ctx) {
     injectCompactListCss();
     let atleti = [];
-    try { atleti = await fetchAtleti(ctx); }
+    let ordiniAll = [];
+    try {
+      if (ctx.mode === 'LIVE' && !isMister(ctx)) {
+        const [aList, oRes] = await Promise.all([
+          fetchAtleti(ctx),
+          window.AS_API.callApi('ordiniMateriale.list', {})
+        ]);
+        atleti = aList;
+        if (oRes && oRes.ok && oRes.data) ordiniAll = oRes.data.ordini || [];
+      } else {
+        atleti = await fetchAtleti(ctx);
+      }
+    }
     catch (err) { root.innerHTML = `<div class="alert alert-err">${U.esc(err.message)}</div>`; return; }
+
+    const ordiniByAtl = {};
+    ordiniAll.forEach((o) => {
+      if (!o.idAtleta || o.isEsterno) return;
+      if (!ordiniByAtl[o.idAtleta]) ordiniByAtl[o.idAtleta] = [];
+      ordiniByAtl[o.idAtleta].push(o);
+    });
 
     const filterState = { q: '', cat: 'TUTTE', vis: 'TUTTE', onlyUrgent: false, sortBy: 'NOME', groupByCat: false };
     const cats = ['TUTTE'].concat(Array.from(new Set(atleti.map((a) => a.categoria).filter(Boolean))));
@@ -330,24 +386,31 @@
       const tel = getAtletaTel(a);
       const waUrl = U.makeWhatsAppUrl(tel, `Ciao, messaggio da ASD Arten Seren Calcio riguardo a ${a.nome} ${a.cognome}.`);
       const visSem = getVisitaSemaforo(a);
-      const pagSem = getPagamentoSemaforo(a);
-      const fqLabel = a.categoriaFuoriQuota ? `FQ: ${a.categoriaFuoriQuota}` : (a.fuoriQuota ? 'Fuori Quota' : '');
+      const tessSem = getTesseramentoSemaforo(a);
+      const ordAtl = ordiniByAtl[a.idAtleta] || [];
+      const matSem = getMaterialeSemaforo(ordAtl);
+      const pagSem = getPagamentoGlobaleSemaforo(a, ordAtl, []);
+      const fqLabel = a.categoriaFuoriQuota ? `Fuori Quota: ${a.categoriaFuoriQuota}` : (a.fuoriQuota ? 'Fuori Quota' : '');
       return `
-        <div class="as-crow" data-open-atl="${U.esc(a.idAtleta)}">
-          <div class="as-crow-main">
-            <div class="as-cname-line">
-              <span class="as-cname">${U.esc(a.cognome)} ${U.esc(a.nome)}</span>
-              <span class="as-cload-tag">Apertura…</span>
+        <div class="as-crow as-crow-stack" data-open-atl="${U.esc(a.idAtleta)}">
+          <div class="as-crow-top">
+            <div class="as-crow-main">
+              <div class="as-cname-line">
+                <span class="as-cname">${U.esc(a.cognome)} ${U.esc(a.nome)}</span>
+                <span class="as-cload-tag">Apertura…</span>
+              </div>
+              <div class="as-cmeta">
+                <span class="as-cat-pill">${U.esc(a.categoria || '—')}</span>
+                ${fqLabel ? `<span class="as-fq-pill">${U.esc(fqLabel)}</span>` : ''}
+              </div>
             </div>
-            <div class="as-cmeta">
-              <span class="as-cat-pill">${U.esc(a.categoria || '—')}</span>
-              ${fqLabel ? `<span class="as-fq-pill">${U.esc(fqLabel)}</span>` : ''}
-            </div>
-          </div>
-          <div class="as-crow-right">
-            <span class="as-sem ${visSem.cls}" title="Visita medica: ${U.esc(visSem.full)}"><span class="as-sem-dot"></span>${visSem.short}</span>
-            ${!isMister(ctx) ? `<span class="as-sem ${pagSem.cls}" title="Pagamenti: ${U.esc(pagSem.full)}"><span class="as-sem-dot"></span>${pagSem.short}</span>` : ''}
             ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="as-wa-btn" title="Invia WhatsApp" onclick="event.stopPropagation()">${WA_SVG_ICON}</a>` : ''}
+          </div>
+          <div class="as-badges-wrap">
+            <span class="as-sem ${visSem.cls}"><span class="as-sem-dot"></span>${U.esc(visSem.label)}</span>
+            <span class="as-sem ${tessSem.cls}"><span class="as-sem-dot"></span>${U.esc(tessSem.label)}</span>
+            ${!isMister(ctx) ? `<span class="as-sem ${pagSem.cls}"><span class="as-sem-dot"></span>${U.esc(pagSem.label)}</span>` : ''}
+            ${matSem ? `<span class="as-sem ${matSem.cls}"><span class="as-sem-dot"></span>${U.esc(matSem.label)}</span>` : ''}
           </div>
         </div>`;
     }
@@ -862,9 +925,15 @@
   // ---- Scheda atleta a tab (carica dettaglio completo via atleti.get in LIVE) ----
   async function openAtletaDetailModal(aSummary, ctx, onChanged) {
     let detail = { atleta: aSummary, documenti: DEMO_DOCS.filter((d) => d.idAtleta === aSummary.idAtleta), fratelli: [] };
+    let ordiniAtl = [];
     if (ctx.mode === 'LIVE') {
-      const res = await window.AS_API.callApi('atleti.get', { idAtleta: aSummary.idAtleta });
-      if (res.ok && res.data) detail = res.data;
+      const calls = [window.AS_API.callApi('atleti.get', { idAtleta: aSummary.idAtleta })];
+      if (!isMister(ctx)) calls.push(window.AS_API.callApi('ordiniMateriale.list', {}));
+      const [res, oRes] = await Promise.all(calls);
+      if (res && res.ok && res.data) detail = res.data;
+      if (oRes && oRes.ok && oRes.data) {
+        ordiniAtl = (oRes.data.ordini || []).filter((o) => o.idAtleta === aSummary.idAtleta && o.statoOrdine !== 'ANNULLATO');
+      }
     }
     const a = detail.atleta || aSummary;
     const docs = (detail.documenti || []).filter((d) => d.stato !== 'ARCHIVIATO' && d.stato !== 'SOSTITUITO');
@@ -881,8 +950,9 @@
     const bodyHtml = `
       <div class="subtabs">
         <button type="button" class="subtab active" data-tab="ana">Anagrafica</button>
-        ${!isMister(ctx) ? `<button type="button" class="subtab" data-tab="mod">Modulo Iscrizione</button>` : ''}
-        <button type="button" class="subtab" data-tab="vis">Visita Medica</button>
+        ${!isMister(ctx) ? `<button type="button" class="subtab" data-tab="eco">Pagamenti &amp; Materiale</button>` : ''}
+        ${!isMister(ctx) ? `<button type="button" class="subtab" data-tab="mod">Modulo</button>` : ''}
+        <button type="button" class="subtab" data-tab="vis">Visita</button>
         ${!isMister(ctx) ? `<button type="button" class="subtab" data-tab="doc">Documenti (${docs.length})</button>` : ''}
       </div>
 
@@ -937,6 +1007,31 @@
         </div>`;
       })() : ''}
 
+      ${!isMister(ctx) ? (() => {
+        const pagG = getPagamentoGlobaleSemaforo(a, ordiniAtl, []);
+        const matS = getMaterialeSemaforo(ordiniAtl);
+        return `
+        <div id="tabEco" class="tab-pane hidden">
+          <div class="sum-line"><span>Situazione complessiva</span><span class="as-sem ${pagG.cls}"><span class="as-sem-dot"></span>${U.esc(pagG.label)}${pagG.totRes > 0 ? ` (${U.euro(pagG.totRes)})` : ''}</span></div>
+          <div class="sum-line"><span>Quota iscrizione dovuta</span><strong class="mono">${U.euro(a.importoDovutoFamiglia || 0)}</strong></div>
+          <div class="sum-line"><span>Residuo iscrizione</span><strong class="mono" style="color:${Number(a.residuoFamiglia || 0) > 0 ? 'var(--warn)' : 'var(--ok)'};">${U.euro(a.residuoFamiglia || 0)}</strong></div>
+          <div class="sum-line"><span>Stato materiale</span>${matS ? `<span class="as-sem ${matS.cls}"><span class="as-sem-dot"></span>${U.esc(matS.label)}</span>` : '<span class="muted">Nessun ordine</span>'}</div>
+          ${ordiniAtl.length > 0 ? `
+            <div class="mt-8" style="display:flex;flex-direction:column;gap:6px;">
+              ${ordiniAtl.map((o) => `
+                <div class="row-item" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <div>
+                    <div style="font-weight:700;font-size:13px;">${U.esc(o.descrizione)} (x${o.quantita})</div>
+                    <div class="muted" style="font-size:11.5px;">Taglia: ${U.esc(o.taglie || '—')} · Stato: <strong>${U.esc(o.statoOrdine)}</strong></div>
+                  </div>
+                  <div class="mono" style="font-size:12px;">
+                    ${o.residuoFamiglia > 0 ? `<strong style="color:var(--warn);">Residuo ${U.euro(o.residuoFamiglia)}</strong>` : '<span class="badge badge-ok">Saldato</span>'}
+                  </div>
+                </div>`).join('')}
+            </div>` : ''}
+        </div>`;
+      })() : ''}
+
       <div id="tabVis" class="tab-pane hidden">
         <div class="sum-line"><span>Stato attuale</span>${U.badgeVisitaHtml(a.statoVisita, a.scadenzaVisita)}</div>
         ${a.tipoVisita ? `<div class="sum-line"><span>Tipo</span><span>${U.esc(a.tipoVisita)}</span></div>` : ''}
@@ -981,7 +1076,7 @@
         modal.body.querySelectorAll('[data-tab]').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         modal.body.querySelectorAll('.tab-pane').forEach((p) => p.classList.add('hidden'));
-        U.$({ ana: 'tabAna', mod: 'tabMod', vis: 'tabVis', doc: 'tabDoc' }[btn.dataset.tab]).classList.remove('hidden');
+        U.$({ ana: 'tabAna', eco: 'tabEco', mod: 'tabMod', vis: 'tabVis', doc: 'tabDoc' }[btn.dataset.tab]).classList.remove('hidden');
       });
     });
 

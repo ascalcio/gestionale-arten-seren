@@ -872,73 +872,145 @@
   const WA_SVG_F3 = '<svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor" style="display:block;" aria-hidden="true"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 28.9l6.678-1.752a12.75 12.75 0 0 0 6.226 1.616h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.634-3.75-9.052A12.715 12.715 0 0 0 16.004 3.2zm0 23.384h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.964 1.04 1.058-3.864-.252-.4a10.56 10.56 0 0 1-1.622-5.65c0-5.854 4.764-10.618 10.624-10.618 2.836 0 5.502 1.106 7.506 3.112a10.55 10.55 0 0 1 3.106 7.51c-.002 5.856-4.766 10.62-10.66 10.62zm5.822-7.952c-.318-.16-1.886-.93-2.178-1.036-.292-.106-.504-.16-.716.16-.212.318-.824 1.036-1.01 1.248-.186.212-.372.238-.69.08-.318-.16-1.344-.496-2.56-1.58-.946-.844-1.586-1.888-1.772-2.206-.186-.318-.02-.49.14-.648.144-.142.318-.372.478-.558.16-.186.212-.318.318-.53.106-.212.054-.398-.026-.558-.08-.16-.716-1.726-.982-2.364-.258-.622-.522-.538-.716-.548-.186-.01-.398-.012-.61-.012-.212 0-.558.08-.85.398-.292.318-1.116 1.09-1.116 2.656s1.142 3.08 1.302 3.292c.16.212 2.248 3.432 5.446 4.812.76.328 1.354.524 1.816.672.764.242 1.458.208 2.008.126.612-.092 1.886-.77 2.152-1.514.266-.744.266-1.382.186-1.514-.08-.132-.292-.212-.61-.372z"/></svg>';
 
   async function renderPagamenti(root, ctx) {
-    let tab = 'iscrizioni';
-    let iscList = [], ordini = [];
+    let tab = 'giocatori';
+    let iscList = [], ordini = [], pagamentiAll = [];
     if (ctx.mode === 'LIVE') {
-      const [iRes, oRes] = await Promise.all([
+      const calls = [
         window.AS_API.callApi('pagamenti.situazioneIscrizioni', {}),
         window.AS_API.callApi('ordiniMateriale.list', {})
-      ]);
-      if (iRes.ok && iRes.data) iscList = iRes.data.iscrizioni || [];
-      if (oRes.ok && oRes.data) ordini = (oRes.data.ordini || []).filter((o) => o.statoOrdine !== 'ANNULLATO');
+      ];
+      if (isDirezione(ctx)) calls.push(window.AS_API.callApi('pagamenti.listGlobaleTotali', {}));
+      const [iRes, oRes, pRes] = await Promise.all(calls);
+      if (iRes && iRes.ok && iRes.data) iscList = iRes.data.iscrizioni || [];
+      if (oRes && oRes.ok && oRes.data) ordini = (oRes.data.ordini || []).filter((o) => o.statoOrdine !== 'ANNULLATO');
+      if (pRes && pRes.ok && pRes.data) pagamentiAll = (pRes.data.pagamenti || []).filter((p) => p.stato !== 'ANNULLATO');
     }
 
-    let filtroIsc = 'DA_PAGARE';
-    let filtroMat = 'DA_PAGARE';
-    let sortIsc = 'RESIDUO';
-    let sortMat = 'RESIDUO';
+    let filtro = 'DA_PAGARE';
+    let sortBy = 'RESIDUO';
+    let qSearch = '';
 
-    function pagSemaforo(dovuto, pagato, residuo) {
-      if (Number(dovuto || 0) <= 0 || Number(residuo || 0) <= 0) return { cls: 'as-sem-ok', lbl: 'Saldato' };
-      if (Number(pagato || 0) > 0) return { cls: 'as-sem-warn', lbl: `Parz. · -${U.euro(residuo)}` };
-      return { cls: 'as-sem-err', lbl: `Da pagare · ${U.euro(residuo)}` };
+    function semStato(dovuto, pagato, residuo, prefix) {
+      const d = Number(dovuto || 0), p = Number(pagato || 0), r = Number(residuo || 0);
+      if (d <= 0 || r <= 0) return { cls: 'as-sem-ok', label: `${prefix}: Pagato` };
+      if (p > 0) return { cls: 'as-sem-warn', label: `${prefix}: Parziale` };
+      return { cls: 'as-sem-err', label: `${prefix}: Da pagare` };
     }
 
-    function buildPagIscMsg(r) {
-      const res = Number(r.residuoFamiglia || 0);
-      if (res > 0) {
-        return `Ciao, ti ricordiamo che per la quota iscrizione di ${r.nomeCompleto} (${r.categoria || 'ASD Arten Seren Calcio'}) risulta un residuo di ${U.euro(res)}. Restiamo a disposizione in segreteria. Grazie!`;
+    // Costruisce la scheda unificata per ogni giocatore (Iscrizione + Materiale + Extra + Ricevute)
+    const giocatori = iscList.map((isc) => {
+      const ordAtl = ordini.filter((o) => !o.isEsterno && o.idAtleta === isc.idAtleta);
+      const pagAtl = pagamentiAll.filter((p) => p.idAtleta === isc.idAtleta);
+      const extraPags = pagAtl.filter((p) => p.tipoRicevuta === 'TORNEO_ATTIVITA' || p.tipoRicevuta === 'EROGAZIONE_LIBERALE');
+
+      let dovMat = 0, resMat = 0, pagMat = 0;
+      ordAtl.forEach((o) => {
+        const d = Number(o.importoDovutoFamiglia !== undefined ? o.importoDovutoFamiglia : (o.importoDovuto || o.residuoFamiglia || 0));
+        const r = Number(o.residuoFamiglia || 0);
+        dovMat += d; resMat += r; pagMat += Math.max(0, d - r);
+      });
+
+      const resIsc = Number(isc.residuoFamiglia || 0);
+      const pagIsc = Number(isc.importoPagato || 0);
+      const dovIsc = Number(isc.importoDovutoFamiglia || 0);
+
+      // Ricevute da inviare (Iscrizione + Materiale + Extra)
+      const ricDaInviare = [];
+      if (pagAtl.length > 0) {
+        pagAtl.forEach((p) => { if (!p.ricevutaInviata) ricDaInviare.push(p); });
+      } else if (isc.idUltimoPagamento && !isc.ricevutaInviata) {
+        ricDaInviare.push({ idPagamento: isc.idUltimoPagamento, numeroRicevuta: isc.numeroRicevuta, tipoRicevuta: 'ISCRIZIONE_SOCIETA', linkPdf: isc.linkPdf });
       }
-      return `Ciao, ti confermiamo che la quota iscrizione di ${r.nomeCompleto} è saldata${r.numeroRicevuta ? ` (Ricevuta ${r.numeroRicevuta})` : ''}. Grazie, ASD Arten Seren Calcio.`;
-    }
 
-    function buildPagMatMsg(o) {
-      const res = Number(o.residuoFamiglia || 0);
-      if (res > 0) {
-        return `Ciao, ti ricordiamo che per l'ordine materiale ${o.descrizione} (x${o.quantita}) intestato a ${o.nomeAtleta} risulta un residuo di ${U.euro(res)}. Grazie, ASD Arten Seren Calcio.`;
-      }
-      return `Ciao, ti confermiamo che l'ordine materiale ${o.descrizione} per ${o.nomeAtleta} risulta saldato. Grazie, ASD Arten Seren Calcio.`;
-    }
+      const totResiduo = resIsc + resMat;
+      return {
+        isc,
+        ordAtl,
+        pagAtl,
+        extraPags,
+        dovIsc, pagIsc, resIsc,
+        dovMat, pagMat, resMat,
+        totResiduo,
+        ricDaInviare,
+        semIsc: semStato(dovIsc, pagIsc, resIsc, 'Iscrizione'),
+        semMat: ordAtl.length > 0 ? semStato(dovMat, pagMat, resMat, 'Materiale') : null,
+        semExtra: extraPags.length > 0 ? { cls: 'as-sem-ok', label: `Extra (${extraPags.length}): Pagato` } : null
+      };
+    });
 
-    function openRiepilogoPagamentoIscrizione(r) {
-      const sem = pagSemaforo(r.importoDovutoFamiglia, r.importoPagato, r.residuoFamiglia);
+    const ordiniEsterni = ordini.filter((o) => o.isEsterno);
+
+    function openSchedaPagamentiGiocatore(g) {
+      const r = g.isc;
       const tel = r.telefonoSuggerito || r.telefono || '';
+      const waMsg = g.totResiduo > 0
+        ? `Ciao, ti ricordiamo che per ${r.nomeCompleto} (${r.categoria || 'ASD Arten Seren Calcio'}) risulta un residuo complessivo di ${U.euro(g.totResiduo)}. Restiamo a disposizione in segreteria!`
+        : `Ciao, ti confermiamo che tutti i pagamenti di ${r.nomeCompleto} risultano saldati. Grazie, ASD Arten Seren Calcio!`;
+
       const bodyHtml = `
         <div class="sum-line"><span>Categoria</span><span class="badge badge-orange">${U.esc(r.categoria || '—')}</span></div>
-        <div class="sum-line"><span>Stato pagamento</span><span class="as-sem ${sem.cls}"><span class="as-sem-dot"></span>${U.esc(sem.lbl)}</span></div>
-        <div class="sum-line"><span>Quota dovuta famiglia</span><strong class="mono">${U.euro(r.importoDovutoFamiglia)}</strong></div>
-        <div class="sum-line"><span>Già pagato</span><strong class="mono" style="color:var(--ok);">${U.euro(r.importoPagato)}</strong></div>
-        <div class="sum-line"><span>Residuo da saldare</span><strong class="mono" style="color:${r.residuoFamiglia > 0 ? 'var(--warn)' : 'var(--ok)'};">${U.euro(r.residuoFamiglia)}</strong></div>
-        <div class="sum-line">
-          <span>Ultima ricevuta</span>
-          <span>${r.numeroRicevuta ? `<strong class="mono">${U.esc(r.numeroRicevuta)}</strong> · ${r.ricevutaInviata ? '<span class="badge badge-ok">Inviata</span>' : '<span class="badge badge-warn">Da inviare</span>'}` : '<span class="muted">Nessuna emessa</span>'}</span>
+        <div class="sum-line"><span>Totale residuo complessivo</span><strong class="mono" style="font-size:15px;color:${g.totResiduo > 0 ? 'var(--warn)' : 'var(--ok)'};">${U.euro(g.totResiduo)}</strong></div>
+
+        <div class="form-section mt-12">
+          <div class="form-section-title">1. Quota Iscrizione</div>
+          <div class="sum-line"><span>Stato</span><span class="as-sem ${g.semIsc.cls}"><span class="as-sem-dot"></span>${U.esc(g.semIsc.label)}</span></div>
+          <div class="sum-line"><span>Dovuto / Pagato / Residuo</span><span class="mono">${U.euro(g.dovIsc)} · <span style="color:var(--ok);">${U.euro(g.pagIsc)}</span> · <strong style="color:${g.resIsc > 0 ? 'var(--warn)' : 'var(--ok)'};">${U.euro(g.resIsc)}</strong></span></div>
+          <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
+            ${g.resIsc > 0 ? `<button type="button" class="btn btn-primary btn-sm" id="popIncIsc">+ Incassa Iscrizione</button>` : ''}
+            ${r.linkPdf ? `<a href="${U.esc(r.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF Iscrizione</a>` : ''}
+            ${r.idUltimoPagamento && !r.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-pop-inv="${U.esc(r.idUltimoPagamento)}">Invia Ricevuta Email</button>` : ''}
+          </div>
         </div>
+
+        <div class="form-section mt-12">
+          <div class="form-section-title">2. Materiale / Kit (${g.ordAtl.length})</div>
+          ${g.ordAtl.length === 0 ? '<div class="muted" style="font-size:12.5px;">Nessun ordine materiale registrato.</div>' : g.ordAtl.map((o) => `
+            <div class="row-item mt-8" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div style="font-weight:700;font-size:13px;">${U.esc(o.descrizione)} (x${o.quantita})</div>
+                <div class="muted" style="font-size:11.5px;">Consegna: <strong>${U.esc(o.statoOrdine)}</strong> · Residuo: <strong class="mono">${U.euro(o.residuoFamiglia)}</strong></div>
+              </div>
+              <div>
+                ${o.residuoFamiglia > 0
+                  ? `<button type="button" class="btn btn-primary btn-sm" data-pop-inc-mat="${U.esc(o.idOrdine)}">Incassa ${U.euro(o.residuoFamiglia)}</button>`
+                  : '<span class="badge badge-ok">Saldato</span>'}
+              </div>
+            </div>`).join('')}
+        </div>
+
+        <div class="form-section mt-12">
+          <div class="form-section-title">
+            <span>3. Extra / Tornei / Camp (${g.extraPags.length})</span>
+            <button type="button" class="btn btn-secondary btn-sm" id="popNewExtraBtn">+ Nuovo Extra / Torneo</button>
+          </div>
+          ${g.extraPags.length === 0 ? '<div class="muted" style="font-size:12.5px;">Nessun pagamento extra/torneo registrato.</div>' : g.extraPags.map((p) => `
+            <div class="row-item mt-8" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <div style="font-weight:700;font-size:13px;">${U.esc(p.causale || p.tipoRicevuta)}</div>
+                <div class="muted" style="font-size:11.5px;">${U.fmtDataIta(p.dataPagamento)} · <strong class="mono">${U.euro(p.importoPagato)}</strong> · ${p.ricevutaInviata ? '<span style="color:var(--ok);">Ricevuta inviata</span>' : '<span style="color:var(--warn);">Ricevuta da inviare</span>'}</div>
+              </div>
+              <div class="flex gap-8">
+                ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
+                ${!p.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-pop-inv="${U.esc(p.idPagamento)}">Invia Email</button>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>
+
         <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
-          ${r.residuoFamiglia > 0 ? `<button type="button" class="btn btn-primary btn-sm" id="popIncassaBtn">+ Incassa / Registra pagamento</button>` : ''}
-          ${r.linkPdf ? `<a href="${U.esc(r.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri PDF Ricevuta</a>` : ''}
-          ${r.idUltimoPagamento && !r.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" id="popInviaMailBtn">Invia Ricevuta via Email</button>` : ''}
-          <button type="button" class="btn btn-secondary btn-sm" id="popWaIscBtn" style="border-color:#25D366;color:#4ADE80;">Promemoria WhatsApp</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="popWaAllBtn" style="border-color:#25D366;color:#4ADE80;">Invia Promemoria WhatsApp</button>
         </div>
       `;
+
       const m = U.openModal({
         title: r.nomeCompleto,
-        subtitle: `Riepilogo Pagamenti · ${r.categoria || ''}`,
-        bodyHtml
+        subtitle: `Situazione Pagamenti & Ricevute · ${r.categoria || ''}`,
+        bodyHtml,
+        wide: true
       });
       if (!m) return;
 
-      const bInc = U.$('popIncassaBtn');
-      if (bInc) bInc.addEventListener('click', () => {
+      const bIsc = U.$('popIncIsc');
+      if (bIsc) bIsc.addEventListener('click', () => {
         m.close();
         openRegistraPagamentoModal({
           idAtleta: r.idAtleta, idIscrizione: r.idIscrizione, nomeAtleta: r.nomeCompleto,
@@ -948,205 +1020,167 @@
         }, ctx, () => renderPagamenti(root, ctx));
       });
 
-      const bInv = U.$('popInviaMailBtn');
-      if (bInv) bInv.addEventListener('click', async () => {
-        const to = prompt('Email a cui inviare la ricevuta PDF:', r.emailSuggerita || '');
-        if (!to) return;
-        bInv.disabled = true; bInv.textContent = 'Invio in corso...';
-        const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: r.idUltimoPagamento, email: to });
-        U.toast(res.ok ? res.message : res.error);
-        if (res.ok) { m.close(); renderPagamenti(root, ctx); }
-        else { bInv.disabled = false; bInv.textContent = 'Invia Ricevuta via Email'; }
-      });
-
-      const bWa = U.$('popWaIscBtn');
-      if (bWa) bWa.addEventListener('click', () => {
-        const phone = tel || prompt('Numero di telefono WhatsApp del genitore/atleta:', '');
-        if (!phone) return;
-        const url = U.makeWhatsAppUrl(phone, buildPagIscMsg(r));
-        if (url) window.open(url, '_blank', 'noopener');
-      });
-    }
-
-    function openRiepilogoPagamentoMateriale(o) {
-      const sem = pagSemaforo(o.importoDovuto || o.residuoFamiglia, o.importoPagato || 0, o.residuoFamiglia);
-      const tel = o.telefono || '';
-      const bodyHtml = `
-        <div class="sum-line"><span>Articolo</span><strong>${U.esc(o.descrizione)} (x${o.quantita})</strong></div>
-        <div class="sum-line"><span>Consegna</span><span class="badge ${o.statoOrdine === 'CONSEGNATO' ? 'badge-ok' : 'badge-warn'}">${U.esc(o.statoOrdine)}</span></div>
-        <div class="sum-line"><span>Stato pagamento</span><span class="as-sem ${sem.cls}"><span class="as-sem-dot"></span>${U.esc(sem.lbl)}</span></div>
-        <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
-          ${o.residuoFamiglia > 0 ? `<button type="button" class="btn btn-primary btn-sm" id="popMatIncBtn">+ Incassa ${U.euro(o.residuoFamiglia)}</button>` : ''}
-          <button type="button" class="btn btn-secondary btn-sm" id="popWaMatBtn" style="border-color:#25D366;color:#4ADE80;">Promemoria WhatsApp</button>
-        </div>
-      `;
-      const m = U.openModal({
-        title: o.nomeAtleta,
-        subtitle: `Pagamento Materiale / Kit${o.isEsterno ? ' · Esterno' : ''}`,
-        bodyHtml
-      });
-      if (!m) return;
-      const bMat = U.$('popMatIncBtn');
-      if (bMat) bMat.addEventListener('click', () => {
+      m.body.querySelectorAll('[data-pop-inc-mat]').forEach((btn) => btn.addEventListener('click', () => {
+        const ord = g.ordAtl.find((x) => x.idOrdine === btn.dataset.popIncMat);
+        if (!ord) return;
         m.close();
         openRegistraPagamentoModal({
-          idAtleta: o.idAtleta, idOrdine: o.idOrdine, nomeAtleta: o.nomeAtleta,
-          tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: o.nomeAtleta, email: o.email || '',
-          importoSuggerito: o.residuoFamiglia, causale: `Materiale sportivo: ${o.descrizione} (x${o.quantita})`
+          idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: r.nomeCompleto,
+          tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: r.intestatarioSuggerito || r.nomeCompleto,
+          cfIntestatario: r.cfSuggerito, indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita || '',
+          importoSuggerito: ord.residuoFamiglia, causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
+        }, ctx, () => renderPagamenti(root, ctx));
+      }));
+
+      const bExt = U.$('popNewExtraBtn');
+      if (bExt) bExt.addEventListener('click', () => {
+        m.close();
+        openRegistraPagamentoModal({
+          idAtleta: r.idAtleta, nomeAtleta: r.nomeCompleto,
+          tipoRicevuta: 'TORNEO_ATTIVITA', intestatario: r.intestatarioSuggerito || r.nomeCompleto,
+          cfIntestatario: r.cfSuggerito, indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita || ''
         }, ctx, () => renderPagamenti(root, ctx));
       });
-      const bWaM = U.$('popWaMatBtn');
-      if (bWaM) bWaM.addEventListener('click', () => {
+
+      m.body.querySelectorAll('[data-pop-inv]').forEach((btn) => btn.addEventListener('click', async () => {
+        const to = prompt('Email a cui inviare la ricevuta PDF:', r.emailSuggerita || '');
+        if (!to) return;
+        btn.disabled = true; btn.textContent = 'Invio...';
+        const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: btn.dataset.popInv, email: to });
+        U.toast(res.ok ? res.message : res.error);
+        if (res.ok) { m.close(); renderPagamenti(root, ctx); }
+        else { btn.disabled = false; btn.textContent = 'Invia Email'; }
+      }));
+
+      const bWa = U.$('popWaAllBtn');
+      if (bWa) bWa.addEventListener('click', () => {
         const phone = tel || prompt('Numero di telefono WhatsApp:', '');
         if (!phone) return;
-        const url = U.makeWhatsAppUrl(phone, buildPagMatMsg(o));
+        const url = U.makeWhatsAppUrl(phone, waMsg);
         if (url) window.open(url, '_blank', 'noopener');
       });
     }
 
     function draw() {
-      const iscDaPag = iscList.filter((x) => x.residuoFamiglia > 0).length;
-      const ricDaInv = iscList.filter((x) => x.idUltimoPagamento && !x.ricevutaInviata).length;
-      const matDaPag = ordini.filter((o) => o.residuoFamiglia > 0).length;
+      const nDaPagare = giocatori.filter((g) => g.totResiduo > 0).length;
+      const nRicDaInv = giocatori.filter((g) => g.ricDaInviare.length > 0).length;
+      const nEstDaPag = ordiniEsterni.filter((o) => o.residuoFamiglia > 0).length;
 
       root.innerHTML = `
         <div class="subtabs">
-          <button type="button" class="subtab ${tab === 'iscrizioni' ? 'active' : ''}" data-pt="iscrizioni">Quote Iscrizioni (${iscDaPag})</button>
-          <button type="button" class="subtab ${tab === 'materiale' ? 'active' : ''}" data-pt="materiale">Materiale / Kit (${matDaPag})</button>
+          <button type="button" class="subtab ${tab === 'giocatori' ? 'active' : ''}" data-pt="giocatori">Atleti &amp; Famiglie (${nDaPagare} da saldare)</button>
+          <button type="button" class="subtab ${tab === 'esterni' ? 'active' : ''}" data-pt="esterni">Esterni / Kit (${nEstDaPag})</button>
         </div>
         <div id="pagPane"></div>
       `;
       root.querySelectorAll('[data-pt]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.pt; draw(); }));
       const pane = U.$('pagPane');
 
-      if (tab === 'iscrizioni') {
-        const list = iscList.filter((r) => {
-          if (filtroIsc === 'DA_PAGARE') return r.residuoFamiglia > 0;
-          if (filtroIsc === 'SALDATE') return r.residuoFamiglia <= 0;
-          if (filtroIsc === 'DA_INVIARE') return r.idUltimoPagamento && !r.ricevutaInviata;
+      if (tab === 'giocatori') {
+        const q = qSearch.trim().toLowerCase();
+        const list = giocatori.filter((g) => {
+          if (filtro === 'DA_PAGARE' && g.totResiduo <= 0) return false;
+          if (filtro === 'DA_INVIARE' && g.ricDaInviare.length === 0) return false;
+          if (filtro === 'SALDATI' && g.totResiduo > 0) return false;
+          if (q && !(`${g.isc.nomeCompleto} ${g.isc.categoria}`).toLowerCase().includes(q)) return false;
           return true;
         });
         list.sort((a, b) => {
-          if (sortIsc === 'RESIDUO' && Number(b.residuoFamiglia || 0) !== Number(a.residuoFamiglia || 0)) {
-            return Number(b.residuoFamiglia || 0) - Number(a.residuoFamiglia || 0);
-          }
-          return String(a.nomeCompleto || '').localeCompare(String(b.nomeCompleto || ''), 'it');
+          if (sortBy === 'RESIDUO' && b.totResiduo !== a.totResiduo) return b.totResiduo - a.totResiduo;
+          return String(a.isc.nomeCompleto || '').localeCompare(String(b.isc.nomeCompleto || ''), 'it');
         });
 
         pane.innerHTML = `
           <div class="card">
             <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
-              <div>
-                <h2 class="card-title" style="margin:0;">Pagamenti Quote Iscrizione</h2>
-                <div class="muted" style="font-size:12px;">${iscDaPag} da saldare · ${ricDaInv} ricevute da inviare</div>
-              </div>
-              <button type="button" class="btn btn-primary btn-sm" id="btnPagLibero">+ Ricevuta Torneo / Donazione</button>
+              <input type="search" id="pagSearch" class="input input-sm" style="max-width:260px;" placeholder="Cerca atleta..." value="${U.esc(qSearch)}">
+              <button type="button" class="btn btn-primary btn-sm" id="btnPagLibero">+ Ricevuta Extra / Donazione</button>
             </div>
             <div class="flex between mt-8" style="flex-wrap:wrap;gap:8px;align-items:center;">
               <div class="chip-row">
-                ${[['DA_PAGARE',`Da pagare (${iscDaPag})`],['DA_INVIARE',`Ricevuta da inviare (${ricDaInv})`],['SALDATE','Saldate'],['TUTTE',`Tutte (${iscList.length})`]]
-                  .map(([k, l]) => `<button type="button" class="chip ${filtroIsc === k ? 'active' : ''}" data-pfi="${k}">${l}</button>`).join('')}
+                ${[['DA_PAGARE',`Da pagare (${nDaPagare})`],['DA_INVIARE',`Ricevute da inviare (${nRicDaInv})`],['SALDATI','Tutto saldato'],['TUTTI',`Tutti (${giocatori.length})`]]
+                  .map(([k, l]) => `<button type="button" class="chip ${filtro === k ? 'active' : ''}" data-pfi="${k}">${l}</button>`).join('')}
               </div>
-              <select id="pagIscSort" class="as-sort-sel" aria-label="Ordina pagamenti">
-                <option value="RESIDUO" ${sortIsc === 'RESIDUO' ? 'selected' : ''}>Ordina: Residuo €</option>
-                <option value="NOME" ${sortIsc === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
+              <select id="pagSortSel" class="as-sort-sel" aria-label="Ordina">
+                <option value="RESIDUO" ${sortBy === 'RESIDUO' ? 'selected' : ''}>Ordina: Residuo €</option>
+                <option value="NOME" ${sortBy === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
               </select>
             </div>
+
             <div class="as-clist mt-12">
-              ${list.length === 0 ? '<div class="muted">Nessuna posizione in questo filtro.</div>' : list.map((r) => {
-                const sem = pagSemaforo(r.importoDovutoFamiglia, r.importoPagato, r.residuoFamiglia);
+              ${list.length === 0 ? '<div class="muted">Nessun giocatore in questo filtro.</div>' : list.map((g) => {
+                const r = g.isc;
                 const tel = r.telefonoSuggerito || r.telefono || '';
-                const waUrl = tel ? U.makeWhatsAppUrl(tel, buildPagIscMsg(r)) : '';
+                const waUrl = tel ? U.makeWhatsAppUrl(tel, `Ciao, ti ricordiamo che per ${r.nomeCompleto} risulta un residuo di ${U.euro(g.totResiduo)}. Grazie, ASD Arten Seren Calcio.`) : '';
                 return `
-                  <div class="as-crow" data-open-pag="${U.esc(r.idIscrizione)}">
-                    <div class="as-crow-main">
-                      <div class="as-cname-line">
-                        <span class="as-cname">${U.esc(r.nomeCompleto)}</span>
-                        <span class="as-cload-tag">Apertura…</span>
+                  <div class="as-crow as-crow-stack" data-open-pag="${U.esc(r.idIscrizione)}">
+                    <div class="as-crow-top">
+                      <div class="as-crow-main">
+                        <div class="as-cname-line">
+                          <span class="as-cname">${U.esc(r.nomeCompleto)}</span>
+                          <span class="as-cload-tag">Apertura…</span>
+                        </div>
+                        <div class="as-cmeta">
+                          <span class="as-cat-pill">${U.esc(r.categoria || '—')}</span>
+                          ${g.totResiduo > 0 ? `<strong class="mono" style="color:#FBBF24;">Residuo tot: ${U.euro(g.totResiduo)}</strong>` : '<span style="color:#4ADE80;font-weight:700;">Tutto saldato</span>'}
+                        </div>
                       </div>
-                      <div class="as-cmeta">
-                        <span class="as-cat-pill">${U.esc(r.categoria || '—')}</span>
-                        ${r.idUltimoPagamento && !r.ricevutaInviata ? '<span style="color:#FBBF24;font-weight:700;">· Ricevuta da inviare</span>' : ''}
-                      </div>
+                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="as-wa-btn" title="Promemoria WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
                     </div>
-                    <div class="as-crow-right">
-                      <span class="as-sem ${sem.cls}"><span class="as-sem-dot"></span>${U.esc(sem.lbl)}</span>
-                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="as-wa-btn" title="Promemoria pagamento su WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
+                    <div class="as-badges-wrap">
+                      <span class="as-sem ${g.semIsc.cls}"><span class="as-sem-dot"></span>${U.esc(g.semIsc.label)}</span>
+                      ${g.semMat ? `<span class="as-sem ${g.semMat.cls}"><span class="as-sem-dot"></span>${U.esc(g.semMat.label)}</span>` : ''}
+                      ${g.semExtra ? `<span class="as-sem ${g.semExtra.cls}"><span class="as-sem-dot"></span>${U.esc(g.semExtra.label)}</span>` : ''}
+                      ${g.ricDaInviare.length > 0 ? `<span class="as-sem as-sem-warn"><span class="as-sem-dot"></span>📩 ${g.ricDaInviare.length} ricevut${g.ricDaInviare.length === 1 ? 'a' : 'e'} da inviare</span>` : ''}
                     </div>
                   </div>`;
               }).join('')}
             </div>
           </div>
         `;
-        U.$('pagIscSort').addEventListener('change', () => { sortIsc = U.$('pagIscSort').value; draw(); });
-        pane.querySelectorAll('[data-pfi]').forEach((b) => b.addEventListener('click', () => { filtroIsc = b.dataset.pfi; draw(); }));
+
+        U.$('pagSearch').addEventListener('input', () => { qSearch = U.$('pagSearch').value; draw(); });
+        U.$('pagSortSel').addEventListener('change', () => { sortBy = U.$('pagSortSel').value; draw(); });
+        pane.querySelectorAll('[data-pfi]').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.pfi; draw(); }));
         U.$('btnPagLibero').addEventListener('click', () => openRegistraPagamentoModal({}, ctx, () => renderPagamenti(root, ctx)));
         pane.querySelectorAll('[data-open-pag]').forEach((rowEl) => rowEl.addEventListener('click', () => {
-          const r = iscList.find((x) => x.idIscrizione === rowEl.dataset.openPag);
-          if (!r) return;
+          const g = giocatori.find((x) => x.isc.idIscrizione === rowEl.dataset.openPag);
+          if (!g) return;
           rowEl.classList.add('as-row-loading');
           setTimeout(() => {
-            openRiepilogoPagamentoIscrizione(r);
+            openSchedaPagamentiGiocatore(g);
             rowEl.classList.remove('as-row-loading');
           }, 60);
         }));
       } else {
-        const list = ordini.filter((o) => filtroMat === 'DA_PAGARE' ? o.residuoFamiglia > 0 : (filtroMat === 'SALDATI' ? o.residuoFamiglia <= 0 : true));
-        list.sort((a, b) => {
-          if (sortMat === 'RESIDUO' && Number(b.residuoFamiglia || 0) !== Number(a.residuoFamiglia || 0)) {
-            return Number(b.residuoFamiglia || 0) - Number(a.residuoFamiglia || 0);
-          }
-          return String(a.nomeAtleta || '').localeCompare(String(b.nomeAtleta || ''), 'it');
-        });
-
         pane.innerHTML = `
           <div class="card">
-            <h2 class="card-title">Pagamenti Materiale &amp; Kit (Soci + Esterni)</h2>
-            <div class="flex between mt-8" style="flex-wrap:wrap;gap:8px;align-items:center;">
-              <div class="chip-row">
-                ${[['DA_PAGARE',`Da pagare (${matDaPag})`],['SALDATI','Saldati / Gratuiti'],['TUTTI',`Tutti (${ordini.length})`]]
-                  .map(([k, l]) => `<button type="button" class="chip ${filtroMat === k ? 'active' : ''}" data-pfm="${k}">${l}</button>`).join('')}
-              </div>
-              <select id="pagMatSort" class="as-sort-sel" aria-label="Ordina ordini">
-                <option value="RESIDUO" ${sortMat === 'RESIDUO' ? 'selected' : ''}>Ordina: Residuo €</option>
-                <option value="NOME" ${sortMat === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
-              </select>
-            </div>
+            <h2 class="card-title">Ordini Materiale Esterni (${ordiniEsterni.length})</h2>
             <div class="as-clist mt-12">
-              ${list.length === 0 ? '<div class="muted">Nessun ordine in questo filtro.</div>' : list.map((o) => {
-                const sem = pagSemaforo(o.importoDovuto || o.residuoFamiglia, o.importoPagato || 0, o.residuoFamiglia);
-                const waUrl = o.telefono ? U.makeWhatsAppUrl(o.telefono, buildPagMatMsg(o)) : '';
+              ${ordiniEsterni.length === 0 ? '<div class="muted">Nessun ordine materiale di esterni.</div>' : ordiniEsterni.map((o) => {
+                const sem = semStato(o.importoDovuto || o.residuoFamiglia, o.importoPagato || 0, o.residuoFamiglia, 'Materiale');
                 return `
-                  <div class="as-crow" data-open-mat="${U.esc(o.idOrdine)}">
+                  <div class="as-crow" data-open-est="${U.esc(o.idOrdine)}">
                     <div class="as-crow-main">
-                      <div class="as-cname-line">
-                        <span class="as-cname">${U.esc(o.nomeAtleta)}</span>
-                        <span class="as-cload-tag">Apertura…</span>
-                      </div>
-                      <div class="as-cmeta">
-                        <span>${U.esc(o.descrizione)} (x${o.quantita})</span>
-                        ${o.isEsterno ? '<span class="as-fq-pill">Esterno</span>' : ''}
-                      </div>
+                      <div class="as-cname-line"><span class="as-cname">${U.esc(o.nomeAtleta)}</span></div>
+                      <div class="as-cmeta"><span>${U.esc(o.descrizione)} (x${o.quantita})</span></div>
                     </div>
                     <div class="as-crow-right">
-                      <span class="as-sem ${sem.cls}"><span class="as-sem-dot"></span>${U.esc(sem.lbl)}</span>
-                      ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="as-wa-btn" title="Promemoria WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
+                      <span class="as-sem ${sem.cls}"><span class="as-sem-dot"></span>${o.residuoFamiglia > 0 ? U.euro(o.residuoFamiglia) : 'Pagato'}</span>
                     </div>
                   </div>`;
               }).join('')}
             </div>
           </div>
         `;
-        U.$('pagMatSort').addEventListener('change', () => { sortMat = U.$('pagMatSort').value; draw(); });
-        pane.querySelectorAll('[data-pfm]').forEach((b) => b.addEventListener('click', () => { filtroMat = b.dataset.pfm; draw(); }));
-        pane.querySelectorAll('[data-open-mat]').forEach((rowEl) => rowEl.addEventListener('click', () => {
-          const ord = ordini.find((x) => x.idOrdine === rowEl.dataset.openMat);
-          if (!ord) return;
-          rowEl.classList.add('as-row-loading');
-          setTimeout(() => {
-            openRiepilogoPagamentoMateriale(ord);
-            rowEl.classList.remove('as-row-loading');
-          }, 60);
+        pane.querySelectorAll('[data-open-est]').forEach((rowEl) => rowEl.addEventListener('click', () => {
+          const ord = ordiniEsterni.find((x) => x.idOrdine === rowEl.dataset.openEst);
+          if (!ord || ord.residuoFamiglia <= 0) return;
+          openRegistraPagamentoModal({
+            idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: ord.nomeAtleta,
+            tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: ord.nomeAtleta, email: ord.email || '',
+            importoSuggerito: ord.residuoFamiglia, causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
+          }, ctx, () => renderPagamenti(root, ctx));
         }));
       }
     }

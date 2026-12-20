@@ -101,6 +101,190 @@
     { idDocumento: 'DOC-000001', idAtleta: 'ATL-000001', tipoDocumento: 'CERTIFICATO_MEDICO', nomeFile: 'Certificato_Bellini_Tommaso.pdf', dataCaricamento: '2026-07-02', linkDrive: '', stato: 'ATTIVO' }
   ];
 
+  const WA_SVG_ICON = '<svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor" style="display:block;" aria-hidden="true"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 28.9l6.678-1.752a12.75 12.75 0 0 0 6.226 1.616h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.634-3.75-9.052A12.715 12.715 0 0 0 16.004 3.2zm0 23.384h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.964 1.04 1.058-3.864-.252-.4a10.56 10.56 0 0 1-1.622-5.65c0-5.854 4.764-10.618 10.624-10.618 2.836 0 5.502 1.106 7.506 3.112a10.55 10.55 0 0 1 3.106 7.51c-.002 5.856-4.766 10.62-10.66 10.62zm5.822-7.952c-.318-.16-1.886-.93-2.178-1.036-.292-.106-.504-.16-.716.16-.212.318-.824 1.036-1.01 1.248-.186.212-.372.238-.69.08-.318-.16-1.344-.496-2.56-1.58-.946-.844-1.586-1.888-1.772-2.206-.186-.318-.02-.49.14-.648.144-.142.318-.372.478-.558.16-.186.212-.318.318-.53.106-.212.054-.398-.026-.558-.08-.16-.716-1.726-.982-2.364-.258-.622-.522-.538-.716-.548-.186-.01-.398-.012-.61-.012-.212 0-.558.08-.85.398-.292.318-1.116 1.09-1.116 2.656s1.142 3.08 1.302 3.292c.16.212 2.248 3.432 5.446 4.812.76.328 1.354.524 1.816.672.764.242 1.458.208 2.008.126.612-.092 1.886-.77 2.152-1.514.266-.744.266-1.382.186-1.514-.08-.132-.292-.212-.61-.372z"/></svg>';
+
+  function injectCompactListCss() {
+    if (document.getElementById('asCompactListCss')) return;
+    const st = document.createElement('style');
+    st.id = 'asCompactListCss';
+    st.textContent = `
+      .as-clist { display: flex; flex-direction: column; gap: 7px; }
+      .as-crow {
+        display: flex; align-items: center; justify-content: space-between; gap: 10px;
+        padding: 9px 11px; border-radius: 11px;
+        background: rgba(255, 255, 255, 0.025);
+        border: 1px solid rgba(255, 255, 255, 0.07);
+        cursor: pointer; transition: background .15s ease, border-color .15s ease, transform .1s ease;
+        min-width: 0;
+      }
+      .as-crow:active { transform: scale(0.99); }
+      .as-crow:hover { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 106, 0, 0.35); }
+      .as-crow.as-row-loading {
+        background: rgba(255, 106, 0, 0.14) !important;
+        border-color: #FF6A00 !important;
+        box-shadow: 0 0 14px rgba(255, 106, 0, 0.25);
+      }
+      .as-crow.as-row-loading .as-cname { color: #FF7A1A !important; }
+      .as-crow-main { min-width: 0; flex: 1; }
+      .as-cname-line { display: flex; align-items: center; gap: 6px; min-width: 0; }
+      .as-cname {
+        font-size: 14px; font-weight: 800; color: #FFFFFF;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        transition: color .15s ease;
+      }
+      .as-cload-tag {
+        display: none; font-size: 10px; font-weight: 700; color: #FF8A2B;
+        text-transform: uppercase; letter-spacing: 0.4px; flex-shrink: 0;
+      }
+      .as-crow.as-row-loading .as-cload-tag { display: inline-block; }
+      .as-cmeta {
+        display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+        margin-top: 3px; font-size: 11px; color: #9BA1A6;
+      }
+      .as-cat-pill {
+        display: inline-flex; align-items: center;
+        font-size: 10px; font-weight: 700; text-transform: uppercase;
+        padding: 1.5px 6px; border-radius: 6px;
+        background: rgba(255, 106, 0, 0.14); color: #FFA347;
+        border: 1px solid rgba(255, 106, 0, 0.30);
+      }
+      .as-fq-pill {
+        display: inline-flex; align-items: center;
+        font-size: 10px; font-weight: 700; text-transform: uppercase;
+        padding: 1.5px 6px; border-radius: 6px;
+        background: rgba(59, 130, 246, 0.16); color: #93C5FD;
+        border: 1px solid rgba(59, 130, 246, 0.35);
+      }
+      .as-crow-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+      .as-sem {
+        display: inline-flex; align-items: center; gap: 4px;
+        font-size: 10.5px; font-weight: 700; padding: 3px 7px; border-radius: 999px;
+        white-space: nowrap; line-height: 1.1;
+      }
+      .as-sem-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+      .as-sem-ok { background: rgba(34, 197, 94, 0.14); color: #4ADE80; border: 1px solid rgba(34, 197, 94, 0.32); }
+      .as-sem-ok .as-sem-dot { background: #22C55E; box-shadow: 0 0 6px #22C55E; }
+      .as-sem-warn { background: rgba(245, 158, 11, 0.16); color: #FBBF24; border: 1px solid rgba(245, 158, 11, 0.35); }
+      .as-sem-warn .as-sem-dot { background: #F59E0B; box-shadow: 0 0 6px #F59E0B; }
+      .as-sem-err { background: rgba(239, 68, 68, 0.15); color: #F87171; border: 1px solid rgba(239, 68, 68, 0.35); }
+      .as-sem-err .as-sem-dot { background: #EF4444; box-shadow: 0 0 6px #EF4444; }
+      .as-wa-btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        width: 28px; height: 28px; border-radius: 999px;
+        background: #25D366; color: #fff; text-decoration: none; flex-shrink: 0;
+        box-shadow: 0 2px 8px rgba(37, 211, 102, 0.32);
+      }
+      .as-toolbar-row {
+        display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 8px;
+      }
+      .as-sort-sel {
+        background: var(--bg-input); color: #E5E7EB; border: 1px solid var(--border);
+        border-radius: 8px; padding: 5px 8px; font-size: 12px; font-weight: 600;
+      }
+      .as-cat-group {
+        border: 1px solid rgba(255, 106, 0, 0.22);
+        border-radius: 12px;
+        background: rgba(255, 255, 255, 0.015);
+        overflow: hidden;
+      }
+      .as-cat-group + .as-cat-group { margin-top: 8px; }
+      .as-cat-group > summary {
+        list-style: none; cursor: pointer; user-select: none;
+        display: flex; align-items: center; justify-content: space-between;
+        padding: 9px 12px; font-size: 12.5px; font-weight: 800; letter-spacing: 0.4px;
+        text-transform: uppercase; color: #FFA347;
+        background: rgba(255, 106, 0, 0.08);
+      }
+      .as-cat-group > summary::-webkit-details-marker { display: none; }
+      .as-cat-group-body { padding: 8px; display: flex; flex-direction: column; gap: 7px; }
+      .chip.chip-urgent.active {
+        background: rgba(239, 68, 68, 0.22) !important;
+        border-color: #EF4444 !important;
+        color: #FCA5A5 !important;
+      }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function getVisitaSemaforo(a) {
+    const scad = a.scadenzaVisita || '';
+    if (!scad) return { cls: 'as-sem-err', short: 'Vis.', full: 'Assente' };
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const d = new Date(scad + 'T00:00:00');
+    if (isNaN(d.getTime())) return { cls: 'as-sem-err', short: 'Vis.', full: 'Assente' };
+    const gg = Math.round((d - t) / 86400000);
+    if (gg < 0) return { cls: 'as-sem-err', short: 'Vis.', full: 'Scaduta' };
+    if (gg < 30) return { cls: 'as-sem-err', short: 'Vis.', full: `${gg}gg` };
+    if (gg <= 60) return { cls: 'as-sem-warn', short: 'Vis.', full: `${gg}gg` };
+    return { cls: 'as-sem-ok', short: 'Vis.', full: U.fmtDataIta(scad) };
+  }
+
+  function getPagamentoSemaforo(a) {
+    const dovuto = Number(a.importoDovutoFamiglia || 0);
+    const residuo = Number(a.residuoFamiglia !== undefined ? a.residuoFamiglia : dovuto);
+    const pagato = Number(a.importoPagato !== undefined ? a.importoPagato : Math.max(0, dovuto - residuo));
+    if (dovuto <= 0 || residuo <= 0) return { cls: 'as-sem-ok', short: 'Pag.', full: 'Saldato' };
+    if (pagato > 0 && residuo > 0) return { cls: 'as-sem-warn', short: 'Pag.', full: 'Parziale' };
+    return { cls: 'as-sem-err', short: 'Pag.', full: 'Da pagare' };
+  }
+
+  function getAtletaTel(a) {
+    const minor = a.minorenne !== undefined ? a.minorenne : U.isMinorenne(a.dataNascita);
+    const g0 = (a.genitoriContatti || [])[0];
+    return minor ? (g0 ? g0.telefono : (a.telefonoGenitore || a.telefono)) : (a.telefono || (g0 ? g0.telefono : ''));
+  }
+
+  function buildVisitaWaUrl(a) {
+    const tel = getAtletaTel(a);
+    if (!tel) return '';
+    const nome = a.nomeCompleto || `${a.cognome || ''} ${a.nome || ''}`.trim();
+    const scad = a.scadenzaVisita || '';
+    let msg = `Ciao, messaggio dalla segreteria ASD Arten Seren Calcio riguardo alla visita medica di ${nome}.`;
+    if (!scad) {
+      msg = `Ciao, ti ricordiamo che manca ancora il certificato medico sportivo di ${nome} per gli allenamenti con ASD Arten Seren Calcio. Appena pronto puoi inviarci una foto qui.`;
+    } else {
+      const t = new Date(); t.setHours(0, 0, 0, 0);
+      const d = new Date(scad + 'T00:00:00');
+      const gg = isNaN(d.getTime()) ? -1 : Math.round((d - t) / 86400000);
+      if (gg < 0) {
+        msg = `Ciao, ti avvisiamo che il certificato medico sportivo di ${nome} è scaduto il ${U.fmtDataIta(scad)}. Per poter continuare allenamenti e partite con ASD Arten Seren Calcio serve il rinnovo: appena fatto puoi mandarci una foto qui.`;
+      } else if (gg <= 60) {
+        msg = `Ciao, ti ricordiamo che il certificato medico sportivo di ${nome} scadrà il ${U.fmtDataIta(scad)} (tra ${gg} giorni). Ti consigliamo di prenotare il rinnovo per tempo. Grazie, ASD Arten Seren Calcio.`;
+      }
+    }
+    return U.makeWhatsAppUrl(tel, msg);
+  }
+
+  function hasAtletaUrgenza(a, hideEco) {
+    const vs = getVisitaSemaforo(a);
+    if (vs.cls === 'as-sem-err') return true;
+    if (a.statoTesseramento === 'DA_TESSERARE' || a.statoTesseramento === 'IN_CORSO') return true;
+    if (!hideEco && Number(a.residuoFamiglia || 0) > 0) return true;
+    return false;
+  }
+
+  function sortAtletiList(list, sortBy) {
+    const arr = list.slice();
+    if (sortBy === 'VISITA') {
+      arr.sort((a, b) => {
+        const da = a.scadenzaVisita || '0000-00-00';
+        const db = b.scadenzaVisita || '0000-00-00';
+        if (da !== db) return da.localeCompare(db);
+        return (`${a.cognome} ${a.nome}`).localeCompare(`${b.cognome} ${b.nome}`, 'it');
+      });
+    } else if (sortBy === 'RESIDUO') {
+      arr.sort((a, b) => {
+        const ra = Number(a.residuoFamiglia || 0);
+        const rb = Number(b.residuoFamiglia || 0);
+        if (rb !== ra) return rb - ra;
+        return (`${a.cognome} ${a.nome}`).localeCompare(`${b.cognome} ${b.nome}`, 'it');
+      });
+    } else {
+      arr.sort((a, b) => (`${a.cognome || ''} ${a.nome || ''}`).localeCompare(`${b.cognome || ''} ${b.nome || ''}`, 'it'));
+    }
+    return arr;
+  }
+
   function isMister(ctx) { return ctx.user && ctx.user.ruolo === 'MISTER'; }
   function canWrite(ctx) { return ctx.user && (ctx.user.ruolo === 'DIREZIONE' || ctx.user.ruolo === 'SEGRETERIA'); }
 
@@ -134,16 +318,47 @@
   // VISTA 1: ATLETI & ISCRIZIONI
   // =========================================================================
   async function renderAtleti(root, ctx) {
+    injectCompactListCss();
     let atleti = [];
     try { atleti = await fetchAtleti(ctx); }
     catch (err) { root.innerHTML = `<div class="alert alert-err">${U.esc(err.message)}</div>`; return; }
 
-    const filterState = { q: '', cat: 'TUTTE', vis: 'TUTTE' };
+    const filterState = { q: '', cat: 'TUTTE', vis: 'TUTTE', onlyUrgent: false, sortBy: 'NOME', groupByCat: false };
     const cats = ['TUTTE'].concat(Array.from(new Set(atleti.map((a) => a.categoria).filter(Boolean))));
+
+    function renderAtletaRowHtml(a) {
+      const tel = getAtletaTel(a);
+      const waUrl = U.makeWhatsAppUrl(tel, `Ciao, messaggio da ASD Arten Seren Calcio riguardo a ${a.nome} ${a.cognome}.`);
+      const visSem = getVisitaSemaforo(a);
+      const pagSem = getPagamentoSemaforo(a);
+      const fqLabel = a.categoriaFuoriQuota ? `FQ: ${a.categoriaFuoriQuota}` : (a.fuoriQuota ? 'Fuori Quota' : '');
+      return `
+        <div class="as-crow" data-open-atl="${U.esc(a.idAtleta)}">
+          <div class="as-crow-main">
+            <div class="as-cname-line">
+              <span class="as-cname">${U.esc(a.cognome)} ${U.esc(a.nome)}</span>
+              <span class="as-cload-tag">Apertura…</span>
+            </div>
+            <div class="as-cmeta">
+              <span class="as-cat-pill">${U.esc(a.categoria || '—')}</span>
+              ${fqLabel ? `<span class="as-fq-pill">${U.esc(fqLabel)}</span>` : ''}
+            </div>
+          </div>
+          <div class="as-crow-right">
+            <span class="as-sem ${visSem.cls}" title="Visita medica: ${U.esc(visSem.full)}"><span class="as-sem-dot"></span>${visSem.short}</span>
+            ${!isMister(ctx) ? `<span class="as-sem ${pagSem.cls}" title="Pagamenti: ${U.esc(pagSem.full)}"><span class="as-sem-dot"></span>${pagSem.short}</span>` : ''}
+            ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="as-wa-btn" title="Invia WhatsApp" onclick="event.stopPropagation()">${WA_SVG_ICON}</a>` : ''}
+          </div>
+        </div>`;
+    }
 
     function draw() {
       const q = filterState.q.trim().toLowerCase();
-      const filtrati = atleti.filter((a) => {
+      const hideEco = isMister(ctx);
+      const nUrgenze = atleti.filter((a) => hasAtletaUrgenza(a, hideEco)).length;
+
+      let filtrati = atleti.filter((a) => {
+        if (filterState.onlyUrgent && !hasAtletaUrgenza(a, hideEco)) return false;
         if (filterState.cat !== 'TUTTE' && a.categoria !== filterState.cat) return false;
         if (filterState.vis !== 'TUTTE' && a.statoVisita !== filterState.vis) return false;
         if (q) {
@@ -152,10 +367,36 @@
         }
         return true;
       });
+      filtrati = sortAtletiList(filtrati, filterState.sortBy);
 
       const nVal = atleti.filter((a) => a.statoVisita === 'VALIDA').length;
       const nAtt = atleti.filter((a) => a.statoVisita === 'IN_SCADENZA' || a.statoVisita === 'SCADUTA').length;
       const nDaTess = atleti.filter((a) => a.statoTesseramento === 'DA_TESSERARE' || a.statoTesseramento === 'IN_CORSO').length;
+
+      let listHtml = '<div class="muted">Nessun atleta trovato.</div>';
+      if (filtrati.length > 0) {
+        if (filterState.groupByCat) {
+          const byCat = {};
+          filtrati.forEach((a) => {
+            const k = a.categoria || 'SENZA CATEGORIA';
+            if (!byCat[k]) byCat[k] = [];
+            byCat[k].push(a);
+          });
+          listHtml = Object.keys(byCat).map((catName) => `
+            <details class="as-cat-group" open>
+              <summary>
+                <span>${U.esc(catName)}</span>
+                <span class="badge badge-orange">${byCat[catName].length}</span>
+              </summary>
+              <div class="as-cat-group-body">
+                ${byCat[catName].map(renderAtletaRowHtml).join('')}
+              </div>
+            </details>
+          `).join('');
+        } else {
+          listHtml = `<div class="as-clist">${filtrati.map(renderAtletaRowHtml).join('')}</div>`;
+        }
+      }
 
       root.innerHTML = `
         <div class="grid kpi-grid">
@@ -170,6 +411,15 @@
             <input type="search" id="atlSearch" class="input" style="max-width:340px;" placeholder="Cerca cognome, nome, categoria, matricola..." value="${U.esc(filterState.q)}">
             ${canWrite(ctx) ? `<button type="button" class="btn btn-primary btn-sm" id="btnNewAtleta">+ Nuova Iscrizione</button>` : ''}
           </div>
+          <div class="as-toolbar-row">
+            <button type="button" class="chip chip-urgent ${filterState.onlyUrgent ? 'active' : ''}" id="btnOnlyUrgent">🔴 Solo problemi (${nUrgenze})</button>
+            <button type="button" class="chip ${filterState.groupByCat ? 'active' : ''}" id="btnGroupCat">📂 Per squadra</button>
+            <select id="atlSortSel" class="as-sort-sel" aria-label="Ordina atleti">
+              <option value="NOME" ${filterState.sortBy === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
+              <option value="VISITA" ${filterState.sortBy === 'VISITA' ? 'selected' : ''}>Ordina: Scadenza visita</option>
+              ${!hideEco ? `<option value="RESIDUO" ${filterState.sortBy === 'RESIDUO' ? 'selected' : ''}>Ordina: Residuo €</option>` : ''}
+            </select>
+          </div>
           <div class="chip-row mt-8">
             ${cats.map((c) => `<button type="button" class="chip ${filterState.cat === c ? 'active' : ''}" data-f-cat="${U.esc(c)}">${U.esc(c)}</button>`).join('')}
           </div>
@@ -179,52 +429,27 @@
           </div>
         </div>
 
-        <div class="card mt-12">
-          ${filtrati.length === 0 ? '<div class="muted">Nessun atleta trovato.</div>' : `
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Atleta</th><th>Categoria</th><th>Da sistemare</th><th>Visita</th><th>Azioni</th></tr></thead>
-              <tbody>
-                ${filtrati.map((a) => {
-                  const minor = a.minorenne !== undefined ? a.minorenne : U.isMinorenne(a.dataNascita);
-                  const g0 = (a.genitoriContatti || [])[0];
-                  const tel = minor ? (g0 ? g0.telefono : a.telefono) : a.telefono;
-                  const waUrl = U.makeWhatsAppUrl(tel, `Ciao, messaggio da ASD Arten Seren Calcio riguardo a ${a.nome} ${a.cognome}.`);
-                  const alertBadges = [];
-                  if (a.statoVisita === 'SCADUTA' || a.statoVisita === 'MANCANTE') alertBadges.push('<span class="badge badge-err">Visita KO</span>');
-                  else if (a.statoVisita === 'IN_SCADENZA') alertBadges.push('<span class="badge badge-warn">Visita in scad.</span>');
-                  if (!isMister(ctx) && Number(a.residuoFamiglia || 0) > 0) alertBadges.push(`<span class="badge badge-orange">Da pagare ${U.euro(a.residuoFamiglia)}</span>`);
-                  if (a.statoTesseramento === 'DA_TESSERARE' || a.statoTesseramento === 'IN_CORSO') alertBadges.push('<span class="badge badge-warn">Da tesserare</span>');
-                  if (!alertBadges.length) alertBadges.push('<span class="badge badge-ok">Tutto OK</span>');
-
-                  return `
-                  <tr class="click-row" data-open-atl="${U.esc(a.idAtleta)}">
-                    <td>
-                      <strong>${U.esc(a.cognome)} ${U.esc(a.nome)}</strong>
-                      <div class="muted" style="font-size:11.5px;">${U.fmtDataIta(a.dataNascita)} · ${tel ? U.esc(tel) : 'Nessun tel.'} ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener" class="btn-wa-icon" title="Apri WhatsApp" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:#25D366;color:#fff;text-decoration:none;vertical-align:middle;margin-left:4px;" onclick="event.stopPropagation()"><svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor" style="display:block;" aria-hidden="true"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 28.9l6.678-1.752a12.75 12.75 0 0 0 6.226 1.616h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.634-3.75-9.052A12.715 12.715 0 0 0 16.004 3.2zm0 23.384h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.964 1.04 1.058-3.864-.252-.4a10.56 10.56 0 0 1-1.622-5.65c0-5.854 4.764-10.618 10.624-10.618 2.836 0 5.502 1.106 7.506 3.112a10.55 10.55 0 0 1 3.106 7.51c-.002 5.856-4.766 10.62-10.66 10.62zm5.822-7.952c-.318-.16-1.886-.93-2.178-1.036-.292-.106-.504-.16-.716.16-.212.318-.824 1.036-1.01 1.248-.186.212-.372.238-.69.08-.318-.16-1.344-.496-2.56-1.58-.946-.844-1.586-1.888-1.772-2.206-.186-.318-.02-.49.14-.648.144-.142.318-.372.478-.558.16-.186.212-.318.318-.53.106-.212.054-.398-.026-.558-.08-.16-.716-1.726-.982-2.364-.258-.622-.522-.538-.716-.548-.186-.01-.398-.012-.61-.012-.212 0-.558.08-.85.398-.292.318-1.116 1.09-1.116 2.656s1.142 3.08 1.302 3.292c.16.212 2.248 3.432 5.446 4.812.76.328 1.354.524 1.816.672.764.242 1.458.208 2.008.126.612-.092 1.886-.77 2.152-1.514.266-.744.266-1.382.186-1.514-.08-.132-.292-.212-.61-.372z"/></svg></a>` : ''}</div>
-                    </td>
-                    <td><span class="badge badge-orange">${U.esc(a.categoria || '—')}</span></td>
-                    <td><div class="flex gap-8" style="flex-wrap:wrap;">${alertBadges.join('')}</div></td>
-                    <td>${U.badgeVisitaHtml(a.statoVisita, a.scadenzaVisita)}</td>
-                    <td>
-                      <button type="button" class="btn btn-secondary btn-sm" data-open-atl-btn="${U.esc(a.idAtleta)}">Apri scheda</button>
-                    </td>
-                  </tr>`;
-                }).join('')}
-              </tbody>
-            </table>
-          </div>`}
+        <div class="card mt-12" style="padding:10px;">
+          ${listHtml}
         </div>
       `;
 
       const inp = U.$('atlSearch');
       inp.addEventListener('input', () => { filterState.q = inp.value; draw(); });
+      U.$('btnOnlyUrgent').addEventListener('click', () => { filterState.onlyUrgent = !filterState.onlyUrgent; draw(); });
+      U.$('btnGroupCat').addEventListener('click', () => { filterState.groupByCat = !filterState.groupByCat; draw(); });
+      U.$('atlSortSel').addEventListener('change', () => { filterState.sortBy = U.$('atlSortSel').value; draw(); });
       root.querySelectorAll('[data-f-cat]').forEach((b) => b.addEventListener('click', () => { filterState.cat = b.dataset.fCat; draw(); }));
       root.querySelectorAll('[data-f-vis]').forEach((b) => b.addEventListener('click', () => { filterState.vis = b.dataset.fVis; draw(); }));
-      root.querySelectorAll('[data-open-atl], [data-open-atl-btn]').forEach((el) => el.addEventListener('click', (e) => { e.stopPropagation(); const idA = el.dataset.openAtl || el.dataset.openAtlBtn; const a = atleti.find((x) => x.idAtleta === idA); if (a) openAtletaDetailModal(a, ctx, () => renderAtleti(root, ctx)); }));
-      if (false) root.querySelectorAll('[data-open-atl]').forEach((tr) => tr.addEventListener('click', () => {
-        const a = atleti.find((x) => x.idAtleta === tr.dataset.openAtl);
-        if (a) openAtletaDetailModal(a, ctx, () => renderAtleti(root, ctx));
+      root.querySelectorAll('[data-open-atl]').forEach((rowEl) => rowEl.addEventListener('click', async () => {
+        const a = atleti.find((x) => x.idAtleta === rowEl.dataset.openAtl);
+        if (!a) return;
+        rowEl.classList.add('as-row-loading');
+        try {
+          await openAtletaDetailModal(a, ctx, () => renderAtleti(root, ctx));
+        } finally {
+          rowEl.classList.remove('as-row-loading');
+        }
       }));
       const btnNew = U.$('btnNewAtleta');
       if (btnNew) btnNew.addEventListener('click', () => openIscrizioneModal(null, ctx, () => renderAtleti(root, ctx)));
@@ -950,6 +1175,7 @@
   // VISTA 2: VISITE MEDICHE
   // =========================================================================
   async function renderVisite(root, ctx) {
+    injectCompactListCss();
     let visite = [], conteggi = { scadute: 0, inScadenza: 0, mancanti: 0, valide: 0 };
     try {
       if (ctx.mode === 'LIVE') {
@@ -968,9 +1194,10 @@
       }
     } catch (e) { root.innerHTML = `<div class="alert alert-err">${U.esc(e.message)}</div>`; return; }
 
-    const filter = { stato: 'TUTTE' };
+    const filter = { stato: 'TUTTE', sortBy: 'VISITA' };
     function draw() {
-      const list = visite.filter((a) => filter.stato === 'TUTTE' || a.statoVisita === filter.stato);
+      let list = visite.filter((a) => filter.stato === 'TUTTE' || a.statoVisita === filter.stato);
+      list = sortAtletiList(list, filter.sortBy);
       root.innerHTML = `
         <div class="grid kpi-grid">
           <div class="kpi"><div class="kpi-label">Scadute</div><div class="kpi-val" style="color:var(--err);">${conteggi.scadute}</div></div>
@@ -979,32 +1206,55 @@
           <div class="kpi"><div class="kpi-label">Valide</div><div class="kpi-val" style="color:var(--ok);">${conteggi.valide}</div></div>
         </div>
         <div class="card mt-12">
-          <div class="chip-row">
-            ${[['TUTTE','Tutte'],['SCADUTA','Scadute'],['IN_SCADENZA','In scadenza'],['MANCANTE','Mancanti'],['VALIDA','Valide']]
-              .map(([k, l]) => `<button type="button" class="chip ${filter.stato === k ? 'active' : ''}" data-vs="${k}">${l}</button>`).join('')}
+          <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
+            <div class="chip-row">
+              ${[['TUTTE','Tutte'],['SCADUTA','Scadute'],['IN_SCADENZA','In scadenza'],['MANCANTE','Mancanti'],['VALIDA','Valide']]
+                .map(([k, l]) => `<button type="button" class="chip ${filter.stato === k ? 'active' : ''}" data-vs="${k}">${l}</button>`).join('')}
+            </div>
+            <select id="visSortSel" class="as-sort-sel" aria-label="Ordina visite">
+              <option value="VISITA" ${filter.sortBy === 'VISITA' ? 'selected' : ''}>Ordina: Scadenza</option>
+              <option value="NOME" ${filter.sortBy === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
+            </select>
           </div>
         </div>
-        <div class="card mt-12">
-          <div class="table-wrap">
-            <table class="data-table">
-              <thead><tr><th>Atleta</th><th>Categoria</th><th>Stato visita</th><th>Azioni</th></tr></thead>
-              <tbody>
-                ${list.map((a) => `
-                  <tr>
-                    <td><strong>${U.esc(a.nomeCompleto)}</strong></td>
-                    <td><span class="badge badge-orange">${U.esc(a.categoria || '—')}</span></td>
-                    <td>${U.badgeVisitaHtml(a.statoVisita, a.scadenzaVisita)}</td>
-                    <td>${canWrite(ctx) ? `<button type="button" class="btn btn-secondary btn-sm" data-rin="${U.esc(a.idAtleta)}">Aggiorna</button>` : '<span class="muted">Sola lettura</span>'}</td>
-                  </tr>`).join('') || '<tr><td colspan="4" class="muted">Nessun atleta in questo stato.</td></tr>'}
-              </tbody>
-            </table>
-          </div>
+        <div class="card mt-12" style="padding:10px;">
+          ${list.length === 0 ? '<div class="muted">Nessun atleta in questo stato.</div>' : `
+          <div class="as-clist">
+            ${list.map((a) => {
+              const vs = getVisitaSemaforo(a);
+              const waVis = buildVisitaWaUrl(a);
+              return `
+                <div class="as-crow" data-rin="${U.esc(a.idAtleta)}">
+                  <div class="as-crow-main">
+                    <div class="as-cname-line">
+                      <span class="as-cname">${U.esc(a.nomeCompleto)}</span>
+                      <span class="as-cload-tag">Apertura…</span>
+                    </div>
+                    <div class="as-cmeta">
+                      <span class="as-cat-pill">${U.esc(a.categoria || '—')}</span>
+                      ${a.tipoVisita ? `<span>${U.esc(a.tipoVisita)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div class="as-crow-right">
+                    <span class="as-sem ${vs.cls}"><span class="as-sem-dot"></span>${U.esc(vs.full)}</span>
+                    ${waVis ? `<a href="${waVis}" target="_blank" rel="noopener" class="as-wa-btn" title="Promemoria visita su WhatsApp" onclick="event.stopPropagation()">${WA_SVG_ICON}</a>` : ''}
+                  </div>
+                </div>`;
+            }).join('')}
+          </div>`}
         </div>
       `;
+      U.$('visSortSel').addEventListener('change', () => { filter.sortBy = U.$('visSortSel').value; draw(); });
       root.querySelectorAll('[data-vs]').forEach((b) => b.addEventListener('click', () => { filter.stato = b.dataset.vs; draw(); }));
-      root.querySelectorAll('[data-rin]').forEach((b) => b.addEventListener('click', () => {
-        const a = visite.find((x) => x.idAtleta === b.dataset.rin);
-        if (a) openVisitaModal(a, ctx, () => renderVisite(root, ctx));
+      root.querySelectorAll('[data-rin]').forEach((rowEl) => rowEl.addEventListener('click', () => {
+        if (!canWrite(ctx)) return;
+        const a = visite.find((x) => x.idAtleta === rowEl.dataset.rin);
+        if (!a) return;
+        rowEl.classList.add('as-row-loading');
+        setTimeout(() => {
+          openVisitaModal(a, ctx, () => renderVisite(root, ctx));
+          rowEl.classList.remove('as-row-loading');
+        }, 60);
       }));
     }
     draw();

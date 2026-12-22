@@ -229,7 +229,8 @@
     if (viewId === 'economia' && window.AS_FASE3) return window.AS_FASE3.renderEconomia(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'materiale' && window.AS_FASE3) return window.AS_FASE3.renderMateriale(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'simulatore') return renderSimulatore(root);
-    if (viewId === 'campo') return renderCampoRoadmap(root);
+    if (viewId === 'campo' && window.AS_FASE4) return window.AS_FASE4.renderAreaCampo(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
+
     if (viewId === 'utenti') return renderUtenti(root);
     if (viewId === 'sistema') return renderSistema(root);
     if (viewId === 'roadmap') return renderRoadmapRuolo(root);

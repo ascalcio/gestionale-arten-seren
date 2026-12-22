@@ -1,12 +1,7 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v4.0.0)
- * ASD Arten Seren Calcio — Tema Stadium Night + Mobile-First
- *
- * 4 Sezioni integrate (Zero doppio login: usa la sessione attiva del gestionale):
- *  1. Seduta & Appello (categorie, 2 colonne Rosa + Fuori Quota, intensità, 4 Fasi FIGC)
- *  2. Statistiche (Squadra vs Target FIGC + Classifica presenze Giocatore + Storico sedute)
- *  3. Convocabili & Disciplinare (incrocio automatico Squalificati/Diffidati + 1-clic WhatsApp Convocazioni + Email)
- *  4. Campo Condiviso (8 settori Rasai/Arten, 3 tasti rapidi Metà A/B/Intero, ricorrenze, scambio spazio mister)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v4.1.0 — Stadium Night Neon Edition)
+ * ASD Arten Seren Calcio — Icone Duotone Neon, Campo 8 Settori Orientabile (Orizzontale PC / Verticale Mobile)
+ * e 16 Icone Tattiche Neon per le 4 Fasi FIGC e le 12 sotto-fasi.
  */
 (function () {
   'use strict';
@@ -16,6 +11,56 @@
 
   const FASI_ORDER = ['attivazione', 'analitica', 'situazionale', 'partita'];
 
+  // ===========================================================================
+  // ICONE DUOTONE NEON (STILE STADIUM NIGHT)
+  // ===========================================================================
+  const UI_ICONS = {
+    seduta: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" fill="currentColor" fill-opacity="0.14"/><path d="M12 7.5l3.2 2.3-1.2 3.7h-4l-1.2-3.7L12 7.5z"/><path d="M12 3v4.5M15.2 9.8l4.2-1.4M14 13.5l2.6 3.6M10 13.5l-2.6 3.6M8.8 9.8L4.6 8.4"/></svg>',
+    stats: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16"/><rect x="5" y="12" width="3.2" height="8" rx="1" fill="currentColor" fill-opacity="0.16"/><rect x="10.4" y="8" width="3.2" height="12" rx="1" fill="currentColor" fill-opacity="0.22"/><rect x="15.8" y="4.5" width="3.2" height="15.5" rx="1" fill="currentColor" fill-opacity="0.30"/></svg>',
+    convocabili: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3.5" width="14" height="17" rx="2.2" fill="currentColor" fill-opacity="0.13"/><path d="M9 3.5h6v2.5H9z" fill="currentColor" fill-opacity="0.25"/><path d="M8.5 10.5l1.5 1.5 3-3M8.5 15.5h7"/></svg>',
+    campo: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2" fill="currentColor" fill-opacity="0.12"/><path d="M12 4.5v15"/><circle cx="12" cy="12" r="2.6"/><path d="M3 9h2.5v6H3M21 9h-2.5v6H21"/></svg>',
+    whatsapp: '<svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 28.9l6.678-1.752a12.75 12.75 0 0 0 6.226 1.616h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.634-3.75-9.052A12.715 12.715 0 0 0 16.004 3.2zm0 23.384h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.964 1.04 1.058-3.864-.252-.4a10.56 10.56 0 0 1-1.622-5.65c0-5.854 4.764-10.618 10.624-10.618 2.836 0 5.502 1.106 7.506 3.112a10.55 10.55 0 0 1 3.106 7.51c-.002 5.856-4.766 10.62-10.66 10.62zm5.822-7.952c-.318-.16-1.886-.93-2.178-1.036-.292-.106-.504-.16-.716.16-.212.318-.824 1.036-1.01 1.248-.186.212-.372.238-.69.08-.318-.16-1.344-.496-2.56-1.58-.946-.844-1.586-1.888-1.772-2.206-.186-.318-.02-.49.14-.648.144-.142.318-.372.478-.558.16-.186.212-.318.318-.53.106-.212.054-.398-.026-.558-.08-.16-.716-1.726-.982-2.364-.258-.622-.522-.538-.716-.548-.186-.01-.398-.012-.61-.012-.212 0-.558.08-.85.398-.292.318-1.116 1.09-1.116 2.656s1.142 3.08 1.302 3.292c.16.212 2.248 3.432 5.446 4.812.76.328 1.354.524 1.816.672.764.242 1.458.208 2.008.126.612-.092 1.886-.77 2.152-1.514.266-.744.266-1.382.186-1.514-.08-.132-.292-.212-.61-.372z"/></svg>',
+    mail: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.2" fill="currentColor" fill-opacity="0.14"/><path d="M4 7l8 6 8-6"/></svg>',
+    cards: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="9" height="13" rx="1.6" fill="#F59E0B" fill-opacity="0.28" stroke="#FBBF24"/><rect x="11" y="7" width="9" height="13" rx="1.6" fill="#EF4444" fill-opacity="0.28" stroke="#F87171"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L21 19H3L12 3z" fill="currentColor" fill-opacity="0.18"/><path d="M12 9v4M12 16.5h.01"/></svg>',
+    swap: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l-4 4 4 4M3 14h14M17 14l4-4-4-4M21 10H7"/></svg>',
+    checkOn: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF7A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="#FF6A00" fill-opacity="0.22"/><path d="M8 12.2l2.6 2.6 5.4-5.6"/></svg>',
+    checkOff: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/></svg>',
+    chevLeft: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
+    chevRight: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+    chevDown: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
+  };
+
+  // ===========================================================================
+  // 16 DISEGNI TATTICI NEON PER LE 4 FASI FIGC + LE 12 SOTTO-FASI
+  // ===========================================================================
+  const FASE_ICONS = {
+    // 4 Fasi Principali
+    attivazione: '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="#FF8A2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4c2.8 3.2 5.5 6.1 5.5 10.2a5.5 5.5 0 1 1-11 0c0-2.1.9-3.9 2.2-5.6.3 1.4 1.3 2.4 2.3 2.4 0-2.5.4-4.8 1-7z" fill="#FF6A00" fill-opacity="0.22"/><path d="M11.5 17.5a2.5 2.5 0 0 0 5 0" stroke="#FFD0A6"/></svg>',
+    analitica: '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="#FF8A2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="9.5" fill="#FF6A00" fill-opacity="0.14"/><circle cx="14" cy="14" r="5" stroke="#FFA347"/><circle cx="14" cy="14" r="1.6" fill="#FF6A00"/><path d="M14 2.5v3M14 22.5v3M2.5 14h3M22.5 14h3"/></svg>',
+    situazionale: '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="#FF8A2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="21" height="19" rx="3" fill="#FF6A00" fill-opacity="0.12"/><circle cx="9" cy="10" r="2" fill="#FF6A00"/><circle cx="19" cy="18" r="2" fill="#FF6A00"/><path d="M11 10.5c3.5 0 4.5 3.5 6 6.5" stroke="#FFD0A6" stroke-dasharray="2.5 2"/><path d="M17.5 9.5l2.5 2.5m0-2.5l-2.5 2.5"/></svg>',
+    partita: '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="#FF8A2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="22" height="16" rx="2.5" fill="#FF6A00" fill-opacity="0.14"/><path d="M14 6v16"/><circle cx="14" cy="14" r="3" stroke="#FFD0A6"/><path d="M3 10.5h3.5v7H3M25 10.5h-3.5v7H25"/></svg>'
+  };
+
+  const SUB_ICONS = {
+    // Fase 1: Attivazione
+    ATT_COORD: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22L12 6M16 22l6-16" stroke="#FF6A00"/><path d="M7.5 18h10M9 14h10M10.5 10h10" stroke="#FFD0A6"/></svg>',
+    ATT_COGN: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3.5L7.5 15h6l-1 9.5 8-11.5h-6l1-9.5z" fill="#FF6A00" fill-opacity="0.22"/></svg>',
+    ATT_PALLA: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="10.5" r="5" fill="#FF6A00" fill-opacity="0.22"/><path d="M4 21c3.5-4.5 7-2 10.5-6.5" stroke="#FFD0A6" stroke-dasharray="2.5 2"/><path d="M5 14h4"/></svg>',
+    // Fase 2: Analitica
+    ANA_1C1: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="2.5" fill="#FF6A00" fill-opacity="0.28"/><circle cx="20" cy="9" r="2.5" stroke="#94A3B8"/><path d="M5 21c.5-3.5 2-5 3-5s2.5 1.5 3 5M17 21c.5-3.5 2-5 3-5s2.5 1.5 3 5"/><circle cx="14" cy="19.5" r="2.2" fill="#FF6A00"/></svg>',
+    ANA_TRASM: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="6.5" r="2.5" fill="#FF6A00" fill-opacity="0.3"/><circle cx="6.5" cy="20.5" r="2.5" fill="#FF6A00" fill-opacity="0.3"/><circle cx="21.5" cy="20.5" r="2.5" fill="#FF6A00" fill-opacity="0.3"/><path d="M12.5 9L8 18M15.5 9l4.5 9M9.5 20.5h9" stroke="#FFD0A6" stroke-dasharray="2.5 2"/></svg>',
+    ANA_TIRO: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12V6h18v6" stroke="#FF6A00" stroke-width="2.1"/><path d="M9 6v5M14 6v5M19 6v5" opacity=".45"/><circle cx="9.5" cy="21" r="2.5" fill="#FF6A00"/><path d="M11.5 19L18 11.5m0 0h-3.5m3.5 0v3.5" stroke="#FFD0A6"/></svg>',
+    // Fase 3: Situazionale
+    SIT_POSS: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="3" fill="#FF6A00" fill-opacity="0.35"/><path d="M14 4.5a9.5 9.5 0 0 1 8.6 5.5M23.5 14a9.5 9.5 0 0 1-5.5 8.6M14 23.5a9.5 9.5 0 0 1-8.6-5.5M4.5 14a9.5 9.5 0 0 1 5.5-8.6" stroke="#FFD0A6"/></svg>',
+    SIT_POS: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="20" height="20" rx="2.5" fill="#FF6A00" fill-opacity="0.10"/><path d="M14 4v20M4 14h20" opacity=".45"/><circle cx="9" cy="9" r="1.8" fill="#FF6A00"/><circle cx="19" cy="9" r="1.8" fill="#FF6A00"/><circle cx="19" cy="19" r="1.8" fill="#FF6A00"/></svg>',
+    SIT_TRANS: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22V6m0 0l-3.5 3.5M9 6l3.5 3.5" stroke="#4ADE80"/><path d="M19 6v16m0 0l-3.5-3.5M19 22l3.5-3.5" stroke="#FF6A00"/></svg>',
+    // Fase 4: Partita
+    PAR_TEMA: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="21" height="16" rx="2" fill="#FF6A00" fill-opacity="0.10"/><rect x="10" y="6" width="8" height="16" fill="#FF6A00" fill-opacity="0.26" stroke="#FF6A00" stroke-dasharray="2.5 2"/></svg>',
+    PAR_LIB: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="21" height="16" rx="2" fill="#FF6A00" fill-opacity="0.12"/><path d="M14 6v16"/><circle cx="14" cy="14" r="2.8" fill="#FF6A00" fill-opacity="0.3"/></svg>',
+    PAR_INATT: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 23V6l7 3-7 3" fill="#FF6A00" fill-opacity="0.28"/><path d="M9 21c3-7 8-9 14-8m0 0l-2.5-2.5M23 13l-2.8 2.2" stroke="#FFD0A6" stroke-dasharray="2.5 2"/></svg>'
+  };
+
   function injectFase4Css() {
     if (document.getElementById('asFase4Css')) return;
     const st = document.createElement('style');
@@ -23,20 +68,26 @@
     st.textContent = `
       .f4-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
       .f4-tab {
-        padding: 9px 6px; border-radius: 11px; border: 1px solid var(--border);
-        background: var(--bg-input); color: #9BA1A6; font-size: 11.5px; font-weight: 800;
-        cursor: pointer; text-align: center; transition: all .15s ease;
+        display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+        padding: 9px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
+        background: rgba(255,255,255,0.03); color: #9BA1A6; font-size: 11.5px; font-weight: 800;
+        cursor: pointer; text-align: center; transition: all .18s ease;
       }
       .f4-tab.active {
-        background: linear-gradient(135deg, #FF6A00, #FF8524); color: #0B0D11;
-        border-color: #FF6A00; box-shadow: 0 4px 14px rgba(255, 106, 0, 0.35);
+        background: radial-gradient(95% 90% at 50% 50%, rgba(255, 106, 0, 0.28) 0%, rgba(255, 106, 0, 0.10) 100%);
+        color: #FF8A2B; border-color: rgba(255, 106, 0, 0.55);
+        box-shadow: 0 0 16px rgba(255, 106, 0, 0.22), inset 0 1px 0 rgba(255, 163, 71, 0.35);
+      }
+      .f4-tab.active svg { filter: drop-shadow(0 0 6px rgba(255, 106, 0, 0.85)); }
+      @media (max-width: 520px) {
+        .f4-tab { flex-direction: column; gap: 3px; font-size: 10.5px; padding: 7px 3px; }
       }
       .f4-cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
       .f4-cat-pill {
         padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border);
         background: var(--bg-input); color: #CBD5E1; font-size: 11.5px; font-weight: 800; cursor: pointer;
       }
-      .f4-cat-pill.active { background: #FF6A00; color: #0B0D11; border-color: #FF6A00; }
+      .f4-cat-pill.active { background: #FF6A00; color: #0B0D11; border-color: #FF6A00; box-shadow: 0 0 10px rgba(255,106,0,0.35); }
       .f4-roll-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
       .f4-roll-tile {
         display: flex; align-items: center; justify-content: space-between; gap: 6px;
@@ -54,33 +105,135 @@
       .f4-int-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
       .f4-int-btn { padding: 8px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-input); color: #9BA1A6; font-weight: 800; font-size: 12px; cursor: pointer; text-align: center; }
       .f4-int-btn.active { background: #FF6A00; color: #0B0D11; border-color: #FF6A00; }
-      .f4-fase-card { border: 1px solid var(--border); border-radius: 12px; background: rgba(255,255,255,0.02); margin-bottom: 8px; overflow: hidden; }
+
+      /* 4 FASI FIGC CON DISEGNI NEON */
+      .f4-fase-card { border: 1px solid rgba(255,255,255,0.09); border-radius: 13px; background: rgba(255,255,255,0.025); margin-bottom: 8px; overflow: hidden; }
       .f4-fase-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
-      .f4-fase-body { padding: 8px 12px 12px; border-top: 1px solid var(--border); display: grid; gap: 6px; }
-      .f4-chip-ex { padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,0.03); cursor: pointer; }
-      .f4-chip-ex.active { background: rgba(255, 106, 0, 0.16); border-color: #FF6A00; }
-      .f4-step { display: inline-flex; align-items: center; gap: 4px; }
+      .f4-fase-title-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
+      .f4-neon-badge {
+        width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: rgba(255, 106, 0, 0.12); border: 1px solid rgba(255, 106, 0, 0.34);
+        filter: drop-shadow(0 0 6px rgba(255, 106, 0, 0.35));
+      }
+      .f4-sub-badge {
+        width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+        display: inline-flex; align-items: center; justify-content: center;
+        background: rgba(255, 106, 0, 0.09); border: 1px solid rgba(255, 106, 0, 0.25);
+      }
+      .f4-fase-body { padding: 8px 12px 12px; border-top: 1px solid rgba(255,255,255,0.07); display: grid; gap: 7px; }
+      .f4-chip-ex {
+        display: flex; align-items: center; gap: 10px;
+        padding: 8px 10px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.08);
+        background: rgba(255,255,255,0.025); cursor: pointer; transition: all .15s ease;
+      }
+      .f4-chip-ex.active {
+        background: rgba(255, 106, 0, 0.16); border-color: #FF6A00;
+        box-shadow: 0 0 12px rgba(255, 106, 0, 0.20);
+      }
+      .f4-chip-ex.active .f4-sub-badge {
+        background: rgba(255, 106, 0, 0.24); border-color: #FF8A2B;
+        filter: drop-shadow(0 0 6px rgba(255, 106, 0, 0.65));
+      }
+      .f4-step { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
       .f4-step button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-input); color: #fff; font-weight: 800; cursor: pointer; }
-      .f4-step input { width: 48px; text-align: center; padding: 3px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-input); color: #fff; font-weight: 800; font-size: 13px; }
+      .f4-step input { width: 46px; text-align: center; padding: 3px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-input); color: #fff; font-weight: 800; font-size: 13px; }
+
+      /* CAMPO DA CALCIO 8 SETTORI: ORIZZONTALE SU PC, VERTICALE SU TELEFONO */
       .f4-pitch-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
-      .f4-pitch-wrap { background: #0D3520; border: 1.5px solid #1E5438; border-radius: 14px; padding: 10px; }
+      .f4-pitch-wrap {
+        background: linear-gradient(180deg, #0A2E1B 0%, #072214 100%);
+        border: 1.5px solid #1E6B42; border-radius: 16px; padding: 12px;
+        box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.45);
+      }
+      .f4-pitch-legend {
+        display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px;
+        font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,0.82); margin-bottom: 8px;
+      }
+      .f4-pitch-stage {
+        position: relative;
+        border: 2.5px solid rgba(255, 255, 255, 0.88);
+        border-radius: 8px;
+        overflow: hidden;
+        background: repeating-linear-gradient(90deg, #136339 0%, #136339 12.5%, #0F5330 12.5%, #0F5330 25%);
+        padding: 10px;
+      }
+      /* Linee di campo realistiche ORIZZONTALI (PC) */
+      .f4-pitch-lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
+      .f4-line-mid {
+        position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
+        background: rgba(255,255,255,0.75); transform: translateX(-50%);
+      }
+      .f4-line-circle {
+        position: absolute; top: 50%; left: 50%; width: 78px; height: 78px;
+        border: 2px solid rgba(255,255,255,0.75); border-radius: 50%;
+        transform: translate(-50%, -50%);
+      }
+      .f4-line-spot {
+        position: absolute; top: 50%; left: 50%; width: 6px; height: 6px;
+        background: rgba(255,255,255,0.9); border-radius: 50%;
+        transform: translate(-50%, -50%);
+      }
+      .f4-box-a {
+        position: absolute; left: 0; top: 20%; bottom: 20%; width: 13%;
+        border: 2px solid rgba(255,255,255,0.72); border-left: 0;
+      }
+      .f4-box-b {
+        position: absolute; right: 0; top: 20%; bottom: 20%; width: 13%;
+        border: 2px solid rgba(255,255,255,0.72); border-right: 0;
+      }
       .f4-pitch-grid {
-        position: relative; border: 2px solid rgba(255,255,255,0.72); border-radius: 10px;
-        display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 92px); gap: 7px; padding: 7px;
-        background: repeating-linear-gradient(90deg, #14663C, #14663C 12.5%, #115532 12.5%, #115532 25%);
+        position: relative; z-index: 2;
+        display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 104px); gap: 8px;
       }
-      @media (max-width: 640px) {
-        .f4-pitch-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 82px); }
+
+      /* Orientamento VERTICALE su Smartphone (< 680px) */
+      @media (max-width: 680px) {
+        .f4-pitch-stage {
+          background: repeating-linear-gradient(180deg, #136339 0%, #136339 12.5%, #0F5330 12.5%, #0F5330 25%);
+          padding: 9px;
+        }
+        .f4-line-mid {
+          left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: 2px;
+          transform: translateY(-50%);
+        }
+        .f4-line-circle { width: 68px; height: 68px; }
+        .f4-box-a {
+          top: 0; bottom: auto; left: 22%; right: 22%; width: auto; height: 11%;
+          border: 2px solid rgba(255,255,255,0.72); border-top: 0;
+        }
+        .f4-box-b {
+          bottom: 0; top: auto; left: 22%; right: 22%; width: auto; height: 11%;
+          border: 2px solid rgba(255,255,255,0.72); border-bottom: 0;
+        }
+        .f4-pitch-grid {
+          grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 86px); gap: 8px;
+        }
       }
+
       .f4-block {
-        border-radius: 10px; padding: 6px; cursor: pointer; display: flex; flex-direction: column;
-        justify-content: space-between; align-items: center; text-align: center;
-        border: 1.5px solid rgba(255,255,255,0.4); user-select: none; transition: transform .1s ease;
+        border-radius: 10px; padding: 7px 6px; cursor: pointer;
+        display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center;
+        border: 1.5px solid rgba(255,255,255,0.48); user-select: none;
+        backdrop-filter: blur(2px); transition: transform .12s ease, box-shadow .15s ease;
       }
-      .f4-block.libero { background: rgba(22, 163, 74, 0.86); color: #fff; }
-      .f4-block.cambio { background: rgba(234, 179, 8, 0.94); color: #0B0D11; }
-      .f4-block.occupato { background: rgba(220, 38, 38, 0.90); color: #fff; }
-      .f4-block.sel { outline: 3px solid #FF6A00; box-shadow: 0 0 0 4px rgba(255, 106, 0, 0.45); transform: scale(1.02); }
+      .f4-block.libero { background: rgba(16, 128, 67, 0.58); color: #FFFFFF; }
+      .f4-block.cambio { background: rgba(234, 179, 8, 0.82); color: #0B0D11; border-color: #FEF08A; }
+      .f4-block.occupato { background: rgba(220, 38, 38, 0.80); color: #FFFFFF; border-color: #FCA5A5; }
+      .f4-block.sel {
+        outline: 3px solid #FF6A00;
+        background: rgba(255, 106, 0, 0.78) !important;
+        color: #0B0D11 !important;
+        border-color: #FFD0A6 !important;
+        box-shadow: 0 0 18px rgba(255, 106, 0, 0.65);
+        transform: scale(1.02);
+      }
+      .f4-blk-num {
+        font-size: 11px; font-weight: 900; padding: 1px 7px; border-radius: 999px;
+        background: rgba(0,0,0,0.35); color: #FFFFFF;
+      }
+      .f4-block.sel .f4-blk-num { background: #0B0D11; color: #FF8A2B; }
+
       .f4-conv-card {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
         padding: 9px 11px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.08);
@@ -90,6 +243,7 @@
       .f4-bar-row { display: grid; grid-template-columns: 90px 1fr 48px; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 6px; }
       .f4-bar-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
       .f4-bar-fill { height: 100%; border-radius: 999px; background: #FF6A00; }
+      .f4-btn-ic { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     `;
     document.head.appendChild(st);
   }
@@ -118,10 +272,8 @@
     const isSup = init.isSupervisore;
     const oggi = init.oggiIso || U.todayIsoLocal();
 
-    // Stato unificato dei 4 tab
     const S = {
-      tab: 'seduta', // seduta | stats | convocabili | campo
-      // Seduta
+      tab: 'seduta',
       catsSel: init.mieCategorie.length ? [init.mieCategorie[0]] : (init.tutteCategorie.length ? [init.tutteCategorie[0]] : []),
       dataSeduta: oggi,
       intensita: 'MEDIA',
@@ -132,18 +284,15 @@
       fasiSel: { attivazione: [], analitica: [], situazionale: [], partita: [] },
       fasiMin: { attivazione: 20, analitica: 25, situazionale: 35, partita: 25 },
       fasiOpen: { attivazione: true, analitica: false, situazionale: false, partita: false },
-      // Stats
       statsMode: 'squadra',
       filtroMister: 'TUTTI',
       filtroCatStats: 'TUTTE',
       allenamentiData: null,
-      // Convocabili
       convCat: (init.mieCategorie[0] || init.tutteCategorie[0] || 'PRIMA SQUADRA'),
       convData: oggi,
       convTipo: 'PARTITA',
       convDataObj: null,
       convSelezionati: new Set(),
-      // Campo
       campoData: oggi,
       campoId: 'RASAI',
       campoOraInizio: '17:30',
@@ -152,8 +301,6 @@
       campoTipo: 'ALLENAMENTO',
       campoNote: '',
       campoBlocchiSel: [],
-      campoRicorrente: false,
-      campoTabLista: 'giorno',
       campoDataObj: null
     };
 
@@ -208,10 +355,10 @@
     function drawShell() {
       root.innerHTML = `
         <div class="f4-tabs">
-          <button type="button" class="f4-tab ${S.tab === 'seduta' ? 'active' : ''}" data-f4-tab="seduta">⚽ Seduta</button>
-          <button type="button" class="f4-tab ${S.tab === 'stats' ? 'active' : ''}" data-f4-tab="stats">📊 Statistiche</button>
-          <button type="button" class="f4-tab ${S.tab === 'convocabili' ? 'active' : ''}" data-f4-tab="convocabili">📋 Convocabili</button>
-          <button type="button" class="f4-tab ${S.tab === 'campo' ? 'active' : ''}" data-f4-tab="campo">🏟️ Campo</button>
+          <button type="button" class="f4-tab ${S.tab === 'seduta' ? 'active' : ''}" data-f4-tab="seduta">${UI_ICONS.seduta}<span>Seduta</span></button>
+          <button type="button" class="f4-tab ${S.tab === 'stats' ? 'active' : ''}" data-f4-tab="stats">${UI_ICONS.stats}<span>Statistiche</span></button>
+          <button type="button" class="f4-tab ${S.tab === 'convocabili' ? 'active' : ''}" data-f4-tab="convocabili">${UI_ICONS.convocabili}<span>Convocabili</span></button>
+          <button type="button" class="f4-tab ${S.tab === 'campo' ? 'active' : ''}" data-f4-tab="campo">${UI_ICONS.campo}<span>Campo</span></button>
         </div>
         <div id="f4Body"></div>
       `;
@@ -236,7 +383,7 @@
     }
 
     // =========================================================================
-    // TAB 1: SEDUTA & APPELLO
+    // TAB 1: SEDUTA & APPELLO (CON 16 ICONE TATTICHE NEON)
     // =========================================================================
     function renderTabSeduta(body) {
       const totApp = S.appello.length;
@@ -310,9 +457,12 @@
               return `
                 <div class="f4-fase-card mt-8">
                   <div class="f4-fase-head" data-f4-toggle="${k}">
-                    <div>
-                      <strong style="font-size:13px;">${U.esc(fase.label)}</strong>
-                      <span class="muted" style="font-size:11px;margin-left:6px;">${countSel ? countSel + ' scelti' : ''}</span>
+                    <div class="f4-fase-title-wrap">
+                      <span class="f4-neon-badge">${FASE_ICONS[k] || ''}</span>
+                      <div style="min-width:0;">
+                        <div style="font-weight:800;font-size:13px;color:#fff;">${U.esc(fase.label)}</div>
+                        <div class="muted" style="font-size:11px;">${countSel ? countSel + ' temi selezionati' : 'Tocca per aprire'}</div>
+                      </div>
                     </div>
                     <div class="f4-step" onclick="event.stopPropagation()">
                       <button type="button" data-f4-min-dec="${k}">−</button>
@@ -326,8 +476,11 @@
                       const active = S.fasiSel[k].includes(op.nome);
                       return `
                         <div class="f4-chip-ex ${active ? 'active' : ''}" data-f4-ex-k="${k}" data-f4-ex-n="${U.esc(op.nome)}">
-                          <div style="font-weight:800;font-size:12.5px;">${U.esc(op.nome)}</div>
-                          <div class="muted" style="font-size:11px;">${U.esc(op.esempi)}</div>
+                          <span class="f4-sub-badge">${SUB_ICONS[op.id] || ''}</span>
+                          <div style="min-width:0;">
+                            <div style="font-weight:800;font-size:12.5px;color:#fff;">${U.esc(op.nome)}</div>
+                            <div class="muted" style="font-size:11px;">${U.esc(op.esempi)}</div>
+                          </div>
                         </div>`;
                     }).join('')}
                   </div>` : ''}
@@ -346,7 +499,6 @@
         </div>
       `;
 
-      // Events
       const btnCan = U.$('f4CancelEdit');
       if (btnCan) btnCan.addEventListener('click', () => {
         S.editIdScheda = '';
@@ -578,7 +730,7 @@
     }
 
     // =========================================================================
-    // TAB 3: CONVOCABILI + DISCIPLINARE + 1-CLIC WHATSAPP CONVOCAZIONI
+    // TAB 3: CONVOCABILI + DISCIPLINARE
     // =========================================================================
     function renderTabConvocabili(body) {
       const c = S.convDataObj || { rosaDisponibili: [], fuoriQuotaDisponibili: [], nonDisponibili: [], disciplinare: [] };
@@ -605,8 +757,8 @@
             <div class="kpi"><div class="kpi-label">Convocati</div><div class="kpi-val">${S.convSelezionati.size}</div></div>
           </div>
           <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
-            <button type="button" class="btn btn-primary btn-sm" id="f4BtnWaConv" style="background:#25D366;border-color:#25D366;color:#fff;">📲 Lista Convocati WhatsApp</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="f4BtnMailConv">📧 Invia Report Email</button>
+            <button type="button" class="btn btn-primary btn-sm f4-btn-ic" id="f4BtnWaConv" style="background:#25D366;border-color:#25D366;color:#fff;">${UI_ICONS.whatsapp}<span>Lista Convocati WhatsApp</span></button>
+            <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4BtnMailConv">${UI_ICONS.mail}<span>Invia Report Email</span></button>
           </div>
         </div>
 
@@ -616,10 +768,15 @@
             const sel = S.convSelezionati.has(g.idAtleta);
             return `
               <div class="f4-conv-card ${sel ? 'selected-conv' : ''}" data-f4-csel="${U.esc(g.idAtleta)}" style="cursor:pointer;">
-                <div>
-                  <strong>${sel ? '☑ ' : '☐ '}${U.esc(g.nomeCompleto)}</strong>
-                  ${g.diffidato ? ' <span class="badge badge-warn">⚠️ DIFFIDATO</span>' : ''}
-                  <div class="muted" style="font-size:11px;">${U.esc(g.enteTesseramento)} · Visita: ${g.statoVisita === 'IN_SCADENZA' ? 'In scad. ' + U.fmtDataIta(g.scadenzaVisita) : 'OK'}</div>
+                <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                  ${sel ? UI_ICONS.checkOn : UI_ICONS.checkOff}
+                  <div style="min-width:0;">
+                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                      <strong>${U.esc(g.nomeCompleto)}</strong>
+                      ${g.diffidato ? `<span class="badge badge-warn f4-btn-ic">${UI_ICONS.warn} DIFFIDATO</span>` : ''}
+                    </div>
+                    <div class="muted" style="font-size:11px;">${U.esc(g.enteTesseramento)} · Visita: ${g.statoVisita === 'IN_SCADENZA' ? 'In scad. ' + U.fmtDataIta(g.scadenzaVisita) : 'OK'}</div>
+                  </div>
                 </div>
                 <span class="badge ${sel ? 'badge-ok' : 'badge-muted'}">${sel ? 'CONVOCATO' : 'ESCLUSO'}</span>
               </div>`;
@@ -631,9 +788,12 @@
             const sel = S.convSelezionati.has(g.idAtleta);
             return `
               <div class="f4-conv-card ${sel ? 'selected-conv' : ''}" data-f4-csel="${U.esc(g.idAtleta)}" style="cursor:pointer;">
-                <div>
-                  <strong>${sel ? '☑ ' : '☐ '}${U.esc(g.nomeCompleto)}</strong> <span class="f4-fq-tag">FQ</span>
-                  <div class="muted" style="font-size:11px;">${U.esc(g.categoriaPrincipale)} · ${U.esc(g.motivoFuoriQuota)}</div>
+                <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                  ${sel ? UI_ICONS.checkOn : UI_ICONS.checkOff}
+                  <div style="min-width:0;">
+                    <strong>${U.esc(g.nomeCompleto)}</strong> <span class="f4-fq-tag">FQ</span>
+                    <div class="muted" style="font-size:11px;">${U.esc(g.categoriaPrincipale)} · ${U.esc(g.motivoFuoriQuota)}</div>
+                  </div>
                 </div>
                 <span class="badge ${sel ? 'badge-orange' : 'badge-muted'}">${sel ? 'CONVOCATO' : 'AGGIUNGI'}</span>
               </div>`;
@@ -654,7 +814,7 @@
         <div class="card mt-12">
           <div class="flex between" style="align-items:center;gap:8px;flex-wrap:wrap;">
             <div>
-              <h3 class="card-title" style="margin:0;">🟨🟥 Disciplinare (Ammoniti, Diffidati &amp; Squalificati)</h3>
+              <h3 class="card-title f4-btn-ic" style="margin:0;justify-content:flex-start;">${UI_ICONS.cards}<span>Disciplinare (Ammoniti, Diffidati &amp; Squalificati)</span></h3>
               <div class="muted" style="font-size:11.5px;">Gli squalificati vengono esclusi automaticamente dai Convocabili</div>
             </div>
             <button type="button" class="btn btn-primary btn-sm" id="f4AddDiscBtn">+ Aggiungi / Aggiorna</button>
@@ -664,7 +824,7 @@
               <div class="f4-conv-card">
                 <div>
                   <strong>${U.esc(d.nominativo)}</strong> <span class="badge badge-muted">${U.esc(d.tipoSoggetto)}</span>
-                  <div class="muted" style="font-size:11.5px;">🟨 ${d.ammonizioni} · 🟥 ${d.espulsioni} · Squalifica: <strong>${d.giornateSqualifica} gg</strong> ${d.noteComunicato ? '· ' + U.esc(d.noteComunicato) : ''}</div>
+                  <div class="muted" style="font-size:11.5px;">Amm: <strong>${d.ammonizioni}</strong> · Esp: <strong>${d.espulsioni}</strong> · Squalifica: <strong>${d.giornateSqualifica} gg</strong> ${d.noteComunicato ? '· ' + U.esc(d.noteComunicato) : ''}</div>
                 </div>
                 <div class="flex gap-8" style="align-items:center;">
                   <span class="badge ${d.statoConvocabilita === 'NON_CONVOCABILE' ? 'badge-err' : (d.statoConvocabilita === 'DIFFIDATO' ? 'badge-warn' : 'badge-ok')}">${U.esc(d.statoConvocabilita)}</span>
@@ -709,12 +869,12 @@
           const campo = U.$('waCampo').value.trim();
           const ritr = U.$('waRitrovo').value.trim();
           const part = U.$('waPartita').value.trim();
-          let txt = `⚽ *CONVOCAZIONI ${S.convCat}* — ${U.fmtDataIta(S.convData)}\n`;
-          if (avv) txt += `🆚 ${avv}\n`;
-          if (campo) txt += `📍 ${campo}\n`;
-          txt += `⏰ Ritrovo: ${ritr} | Partita: ${part}\n\n`;
+          let txt = `*CONVOCAZIONI ${S.convCat}* — ${U.fmtDataIta(S.convData)}\n`;
+          if (avv) txt += `Gara: ${avv}\n`;
+          if (campo) txt += `Campo: ${campo}\n`;
+          txt += `Ritrovo: ${ritr} | Inizio: ${part}\n\n`;
           scelti.forEach((g, i) => { txt += `${i + 1}. ${g.nomeCompleto}${g.isFuoriQuota ? ' (FQ)' : ''}\n`; });
-          txt += `\nConfermare presenza. Forza Arten Seren! 🧡🖤`;
+          txt += `\nConfermare presenza. Forza Arten Seren!`;
           return txt;
         };
         U.$('waCopyBtn').addEventListener('click', () => {
@@ -741,8 +901,8 @@
             <div style="grid-column:1/-1;"><label class="label-sm">Cognome e Nome *</label><input class="input input-sm" id="dNom" style="text-transform:uppercase;" placeholder="es. ROSSI MARIO"></div>
             <div><label class="label-sm">Tipo</label><select class="select select-sm" id="dTipo"><option value="GIOCATORE">Giocatore</option><option value="DIRIGENTE">Dirigente / Mister</option></select></div>
             <div><label class="label-sm">Stato</label><select class="select select-sm" id="dStato"><option value="DISPONIBILE">Disponibile</option><option value="DIFFIDATO">Diffidato</option><option value="NON_CONVOCABILE">Squalificato (Non convocabile)</option></select></div>
-            <div><label class="label-sm">Ammonizioni 🟨</label><input type="number" min="0" class="input input-sm" id="dAmm" value="1"></div>
-            <div><label class="label-sm">Giornate squalifica 🟥</label><input type="number" min="0" class="input input-sm" id="dSq" value="0"></div>
+            <div><label class="label-sm">Ammonizioni</label><input type="number" min="0" class="input input-sm" id="dAmm" value="1"></div>
+            <div><label class="label-sm">Giornate squalifica</label><input type="number" min="0" class="input input-sm" id="dSq" value="0"></div>
             <div style="grid-column:1/-1;"><label class="label-sm">Note comunicato</label><input class="input input-sm" id="dNote" placeholder="es. CU n. 24 LND Treviso"></div>
           </div>
         `;
@@ -771,7 +931,7 @@
     }
 
     // =========================================================================
-    // TAB 4: CAMPO CONDIVISO (8 SETTORI + 3 TASTI RAPIDI + RICORRENZA)
+    // TAB 4: CAMPO CONDIVISO (8 SETTORI — ORIZZONTALE PC / VERTICALE MOBILE)
     // =========================================================================
     function renderTabCampo(body) {
       const cd = S.campoDataObj || { prenotazioniGiorno: [], storicoPrenotazioni: [], richieste: [] };
@@ -782,7 +942,7 @@
 
       let blocksHtml = '';
       for (let b = 1; b <= 8; b++) {
-        let cls = 'libero', lbl = 'LIBERO', sub = '#' + b;
+        let cls = 'libero', lbl = 'LIBERO', sub = 'Settore ' + b;
         cd.prenotazioniGiorno.forEach((p) => {
           if (!p.blocchi.includes(b)) return;
           const ps = timeToMin(p.oraInizio), pe = timeToMin(p.oraFine);
@@ -801,19 +961,19 @@
         const isSel = !isPassata && S.campoBlocchiSel.includes(b);
         blocksHtml += `
           <div class="f4-block ${cls} ${isSel ? 'sel' : ''}" data-f4-blk="${b}">
-            <div style="font-size:10px;font-weight:900;opacity:.85;">#${b}</div>
-            <div style="font-size:11.5px;font-weight:900;line-height:1.1;">${U.esc(lbl)}</div>
-            <div style="font-size:9.5px;font-weight:700;">${U.esc(sub)}</div>
+            <span class="f4-blk-num">${b}</span>
+            <div style="font-size:11.5px;font-weight:900;line-height:1.15;letter-spacing:.3px;">${U.esc(lbl)}</div>
+            <div style="font-size:9.5px;font-weight:700;opacity:.92;">${U.esc(sub)}</div>
           </div>`;
       }
 
       body.innerHTML = `
         <div class="card card-accent">
           <div class="flex gap-8" style="align-items:center;">
-            <button type="button" class="btn btn-secondary btn-sm" id="f4PrevDay">◀</button>
+            <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4PrevDay" aria-label="Giorno precedente">${UI_ICONS.chevLeft}</button>
             <input type="date" class="input input-sm" id="f4CampoData" value="${U.esc(S.campoData)}" style="flex:1;">
             <button type="button" class="btn btn-secondary btn-sm" id="f4TodayDay">Oggi</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="f4NextDay">▶</button>
+            <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4NextDay" aria-label="Giorno successivo">${UI_ICONS.chevRight}</button>
           </div>
 
           <div class="grid cols-2 mt-8">
@@ -843,10 +1003,24 @@
               <button type="button" class="btn btn-secondary btn-sm" data-f4-qblk="1,2,3,4,5,6,7,8">Intero (1–8)</button>
             </div>
             <div class="f4-pitch-wrap">
-              <div class="f4-pitch-grid">${blocksHtml}</div>
+              <div class="f4-pitch-legend">
+                <span>METÀ A (1–4)</span>
+                <span style="color:#FFA347;">${U.esc(S.campoId)}</span>
+                <span>METÀ B (5–8)</span>
+              </div>
+              <div class="f4-pitch-stage">
+                <div class="f4-pitch-lines">
+                  <div class="f4-line-mid"></div>
+                  <div class="f4-line-circle"></div>
+                  <div class="f4-line-spot"></div>
+                  <div class="f4-box-a"></div>
+                  <div class="f4-box-b"></div>
+                </div>
+                <div class="f4-pitch-grid">${blocksHtml}</div>
+              </div>
             </div>
             <div class="muted mt-8" style="font-size:12px;">
-              Selezionati: <strong>${S.campoBlocchiSel.length ? '#' + S.campoBlocchiSel.slice().sort((a, b) => a - b).join(', #') : 'Nessuno'}</strong>
+              Settori selezionati: <strong style="color:#FFA347;">${S.campoBlocchiSel.length ? '#' + S.campoBlocchiSel.slice().sort((a, b) => a - b).join(', #') : 'Nessuno'}</strong>
             </div>
           </div>
 
@@ -858,7 +1032,7 @@
         <div class="card mt-12">
           <div class="flex between" style="align-items:center;">
             <h3 class="card-title" style="margin:0;">Prenotazioni del ${U.fmtDataIta(S.campoData)}</h3>
-            <button type="button" class="btn btn-secondary btn-sm" id="f4ReqSpazioBtn">Chiedi spazio</button>
+            <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4ReqSpazioBtn">${UI_ICONS.swap}<span>Chiedi spazio</span></button>
           </div>
           <div class="mt-8">
             ${cd.prenotazioniGiorno.length === 0 ? '<div class="muted" style="font-size:12.5px;">Campo libero per tutta la giornata.</div>' : cd.prenotazioniGiorno.map((p) => `
@@ -879,7 +1053,7 @@
           ${cd.richieste.map((r) => `
             <div class="row-item mt-8" style="display:block;">
               <div class="flex between" style="align-items:center;">
-                <strong>${r.tipoRichiesta === 'AVVISO_PARTITA' ? '⚠️ Avviso Partita' : '🤝 Richiesta Spazio'} (${U.fmtDataIta(r.data)})</strong>
+                <strong class="f4-btn-ic" style="justify-content:flex-start;">${r.tipoRichiesta === 'AVVISO_PARTITA' ? UI_ICONS.warn : UI_ICONS.swap}<span>${r.tipoRichiesta === 'AVVISO_PARTITA' ? 'Avviso Partita' : 'Richiesta Spazio'} (${U.fmtDataIta(r.data)})</span></strong>
                 <span class="badge ${r.stato === 'IN ATTESA' ? 'badge-warn' : 'badge-ok'}">${U.esc(r.stato)}</span>
               </div>
               <div style="font-size:12.5px;margin-top:4px;">${U.esc(r.messaggio)}</div>

@@ -1,7 +1,12 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v4.1.0 — Stadium Night Neon Edition)
- * ASD Arten Seren Calcio — Icone Duotone Neon, Campo 8 Settori Orientabile (Orizzontale PC / Verticale Mobile)
- * e 16 Icone Tattiche Neon per le 4 Fasi FIGC e le 12 sotto-fasi.
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v4.3.0 — Stadium Night Pro Edition)
+ * ASD Arten Seren Calcio:
+ *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
+ *  - Selettore categorie dark-glass con LED neon
+ *  - Barra live 4-segmenti durata seduta vs Ideale FIGC + tasto "Duplica ultima seduta"
+ *  - Motivo assenza rapido nell'Appello (Infortunato / Malato / Altro) collegato ai Convocabili
+ *  - Grafico a doppia barra Target FIGC vs Effettivo nelle Statistiche
+ *  - Campo 8 settori orientabile (Orizzontale PC / Verticale Mobile) + Timeline 15:00–22:00 + Ricorrenza settimanale
  */
 (function () {
   'use strict';
@@ -10,6 +15,12 @@
   if (!U) return;
 
   const FASI_ORDER = ['attivazione', 'analitica', 'situazionale', 'partita'];
+  const FASI_COLORS = {
+    attivazione: '#38BDF8',
+    analitica: '#FBBF24',
+    situazionale: '#FF6A00',
+    partita: '#22C55E'
+  };
 
   // ===========================================================================
   // ICONE DUOTONE NEON (STILE STADIUM NIGHT)
@@ -21,21 +32,21 @@
     campo: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4.5" width="18" height="15" rx="2" fill="currentColor" fill-opacity="0.12"/><path d="M12 4.5v15"/><circle cx="12" cy="12" r="2.6"/><path d="M3 9h2.5v6H3M21 9h-2.5v6H21"/></svg>',
     whatsapp: '<svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 28.9l6.678-1.752a12.75 12.75 0 0 0 6.226 1.616h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.634-3.75-9.052A12.715 12.715 0 0 0 16.004 3.2zm0 23.384h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.964 1.04 1.058-3.864-.252-.4a10.56 10.56 0 0 1-1.622-5.65c0-5.854 4.764-10.618 10.624-10.618 2.836 0 5.502 1.106 7.506 3.112a10.55 10.55 0 0 1 3.106 7.51c-.002 5.856-4.766 10.62-10.66 10.62zm5.822-7.952c-.318-.16-1.886-.93-2.178-1.036-.292-.106-.504-.16-.716.16-.212.318-.824 1.036-1.01 1.248-.186.212-.372.238-.69.08-.318-.16-1.344-.496-2.56-1.58-.946-.844-1.586-1.888-1.772-2.206-.186-.318-.02-.49.14-.648.144-.142.318-.372.478-.558.16-.186.212-.318.318-.53.106-.212.054-.398-.026-.558-.08-.16-.716-1.726-.982-2.364-.258-.622-.522-.538-.716-.548-.186-.01-.398-.012-.61-.012-.212 0-.558.08-.85.398-.292.318-1.116 1.09-1.116 2.656s1.142 3.08 1.302 3.292c.16.212 2.248 3.432 5.446 4.812.76.328 1.354.524 1.816.672.764.242 1.458.208 2.008.126.612-.092 1.886-.77 2.152-1.514.266-.744.266-1.382.186-1.514-.08-.132-.292-.212-.61-.372z"/></svg>',
     mail: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.2" fill="currentColor" fill-opacity="0.14"/><path d="M4 7l8 6 8-6"/></svg>',
+    copy: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2" fill="currentColor" fill-opacity="0.14"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    repeat: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 1l4 4-4 4"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><path d="M7 23l-4-4 4-4"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>',
     cards: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="9" height="13" rx="1.6" fill="#F59E0B" fill-opacity="0.28" stroke="#FBBF24"/><rect x="11" y="7" width="9" height="13" rx="1.6" fill="#EF4444" fill-opacity="0.28" stroke="#F87171"/></svg>',
-    warn: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L21 19H3L12 3z" fill="currentColor" fill-opacity="0.18"/><path d="M12 9v4M12 16.5h.01"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3L21 19H3L12 3z" fill="currentColor" fill-opacity="0.18"/><path d="M12 9v4M12 16.5h.01"/></svg>',
     swap: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l-4 4 4 4M3 14h14M17 14l4-4-4-4M21 10H7"/></svg>',
     checkOn: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF7A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="#FF6A00" fill-opacity="0.22"/><path d="M8 12.2l2.6 2.6 5.4-5.6"/></svg>',
     checkOff: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/></svg>',
     chevLeft: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
-    chevRight: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
-    chevDown: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>'
+    chevRight: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>'
   };
 
   // ===========================================================================
   // 16 DISEGNI TATTICI NEON PER LE 4 FASI FIGC + LE 12 SOTTO-FASI
   // ===========================================================================
   const FASE_ICONS = {
-    // 4 Fasi Principali
     attivazione: '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="#FF8A2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4c2.8 3.2 5.5 6.1 5.5 10.2a5.5 5.5 0 1 1-11 0c0-2.1.9-3.9 2.2-5.6.3 1.4 1.3 2.4 2.3 2.4 0-2.5.4-4.8 1-7z" fill="#FF6A00" fill-opacity="0.22"/><path d="M11.5 17.5a2.5 2.5 0 0 0 5 0" stroke="#FFD0A6"/></svg>',
     analitica: '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="#FF8A2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="9.5" fill="#FF6A00" fill-opacity="0.14"/><circle cx="14" cy="14" r="5" stroke="#FFA347"/><circle cx="14" cy="14" r="1.6" fill="#FF6A00"/><path d="M14 2.5v3M14 22.5v3M2.5 14h3M22.5 14h3"/></svg>',
     situazionale: '<svg viewBox="0 0 28 28" width="24" height="24" fill="none" stroke="#FF8A2B" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="21" height="19" rx="3" fill="#FF6A00" fill-opacity="0.12"/><circle cx="9" cy="10" r="2" fill="#FF6A00"/><circle cx="19" cy="18" r="2" fill="#FF6A00"/><path d="M11 10.5c3.5 0 4.5 3.5 6 6.5" stroke="#FFD0A6" stroke-dasharray="2.5 2"/><path d="M17.5 9.5l2.5 2.5m0-2.5l-2.5 2.5"/></svg>',
@@ -43,19 +54,15 @@
   };
 
   const SUB_ICONS = {
-    // Fase 1: Attivazione
     ATT_COORD: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 22L12 6M16 22l6-16" stroke="#FF6A00"/><path d="M7.5 18h10M9 14h10M10.5 10h10" stroke="#FFD0A6"/></svg>',
     ATT_COGN: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15.5 3.5L7.5 15h6l-1 9.5 8-11.5h-6l1-9.5z" fill="#FF6A00" fill-opacity="0.22"/></svg>',
     ATT_PALLA: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18.5" cy="10.5" r="5" fill="#FF6A00" fill-opacity="0.22"/><path d="M4 21c3.5-4.5 7-2 10.5-6.5" stroke="#FFD0A6" stroke-dasharray="2.5 2"/><path d="M5 14h4"/></svg>',
-    // Fase 2: Analitica
     ANA_1C1: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="2.5" fill="#FF6A00" fill-opacity="0.28"/><circle cx="20" cy="9" r="2.5" stroke="#94A3B8"/><path d="M5 21c.5-3.5 2-5 3-5s2.5 1.5 3 5M17 21c.5-3.5 2-5 3-5s2.5 1.5 3 5"/><circle cx="14" cy="19.5" r="2.2" fill="#FF6A00"/></svg>',
     ANA_TRASM: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="6.5" r="2.5" fill="#FF6A00" fill-opacity="0.3"/><circle cx="6.5" cy="20.5" r="2.5" fill="#FF6A00" fill-opacity="0.3"/><circle cx="21.5" cy="20.5" r="2.5" fill="#FF6A00" fill-opacity="0.3"/><path d="M12.5 9L8 18M15.5 9l4.5 9M9.5 20.5h9" stroke="#FFD0A6" stroke-dasharray="2.5 2"/></svg>',
     ANA_TIRO: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12V6h18v6" stroke="#FF6A00" stroke-width="2.1"/><path d="M9 6v5M14 6v5M19 6v5" opacity=".45"/><circle cx="9.5" cy="21" r="2.5" fill="#FF6A00"/><path d="M11.5 19L18 11.5m0 0h-3.5m3.5 0v3.5" stroke="#FFD0A6"/></svg>',
-    // Fase 3: Situazionale
     SIT_POSS: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="14" r="3" fill="#FF6A00" fill-opacity="0.35"/><path d="M14 4.5a9.5 9.5 0 0 1 8.6 5.5M23.5 14a9.5 9.5 0 0 1-5.5 8.6M14 23.5a9.5 9.5 0 0 1-8.6-5.5M4.5 14a9.5 9.5 0 0 1 5.5-8.6" stroke="#FFD0A6"/></svg>',
     SIT_POS: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="20" height="20" rx="2.5" fill="#FF6A00" fill-opacity="0.10"/><path d="M14 4v20M4 14h20" opacity=".45"/><circle cx="9" cy="9" r="1.8" fill="#FF6A00"/><circle cx="19" cy="9" r="1.8" fill="#FF6A00"/><circle cx="19" cy="19" r="1.8" fill="#FF6A00"/></svg>',
     SIT_TRANS: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 22V6m0 0l-3.5 3.5M9 6l3.5 3.5" stroke="#4ADE80"/><path d="M19 6v16m0 0l-3.5-3.5M19 22l3.5-3.5" stroke="#FF6A00"/></svg>',
-    // Fase 4: Partita
     PAR_TEMA: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="21" height="16" rx="2" fill="#FF6A00" fill-opacity="0.10"/><rect x="10" y="6" width="8" height="16" fill="#FF6A00" fill-opacity="0.26" stroke="#FF6A00" stroke-dasharray="2.5 2"/></svg>',
     PAR_LIB: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="6" width="21" height="16" rx="2" fill="#FF6A00" fill-opacity="0.12"/><path d="M14 6v16"/><circle cx="14" cy="14" r="2.8" fill="#FF6A00" fill-opacity="0.3"/></svg>',
     PAR_INATT: '<svg viewBox="0 0 28 28" width="22" height="22" fill="none" stroke="#FFA347" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 23V6l7 3-7 3" fill="#FF6A00" fill-opacity="0.28"/><path d="M9 21c3-7 8-9 14-8m0 0l-2.5-2.5M23 13l-2.8 2.2" stroke="#FFD0A6" stroke-dasharray="2.5 2"/></svg>'
@@ -82,23 +89,60 @@
       @media (max-width: 520px) {
         .f4-tab { flex-direction: column; gap: 3px; font-size: 10.5px; padding: 7px 3px; }
       }
-      .f4-cat-pills { display: flex; flex-wrap: wrap; gap: 6px; }
+
+      /* CATEGORIE DARK-GLASS MODERNE */
+      .f4-cat-pills { display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 7px; }
       .f4-cat-pill {
-        padding: 6px 11px; border-radius: 999px; border: 1px solid var(--border);
-        background: var(--bg-input); color: #CBD5E1; font-size: 11.5px; font-weight: 800; cursor: pointer;
+        display: flex; align-items: center; gap: 8px;
+        padding: 8px 11px; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.08);
+        background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%);
+        color: #9BA1A6; font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+        text-transform: uppercase; cursor: pointer; text-align: left; transition: all .16s ease;
       }
-      .f4-cat-pill.active { background: #FF6A00; color: #0B0D11; border-color: #FF6A00; box-shadow: 0 0 10px rgba(255,106,0,0.35); }
+      .f4-cat-pill:hover { border-color: rgba(255, 106, 0, 0.35); color: #E5E7EB; }
+      .f4-cat-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; background: rgba(255,255,255,0.18); transition: all .16s ease; }
+      .f4-cat-pill.active {
+        background: linear-gradient(135deg, rgba(255, 106, 0, 0.22) 0%, rgba(255, 106, 0, 0.07) 100%);
+        color: #FFFFFF; border-color: rgba(255, 106, 0, 0.65);
+        box-shadow: 0 0 14px rgba(255, 106, 0, 0.20), inset 2.5px 0 0 #FF6A00;
+      }
+      .f4-cat-pill.active .f4-cat-dot { background: #FF6A00; box-shadow: 0 0 8px #FF6A00, 0 0 3px #FFA347; }
+
+      /* BARRA LIVE 4-SEGMENTI SEDUTA */
+      .f4-live-bar-wrap { margin-top: 10px; }
+      .f4-live-bar-head { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; margin-bottom: 5px; }
+      .f4-live-bar {
+        display: flex; height: 9px; border-radius: 999px; overflow: hidden;
+        background: rgba(255,255,255,0.08); gap: 2px;
+      }
+      .f4-live-seg { height: 100%; transition: width .22s ease; }
+      .f4-live-leg { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 10px; color: #9BA1A6; font-weight: 700; }
+      .f4-live-leg span { display: inline-flex; align-items: center; gap: 4px; }
+      .f4-live-leg i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+      /* APPELLO + MOTIVI ASSENZA RAPIDI */
       .f4-roll-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; margin-top: 8px; }
       .f4-roll-tile {
-        display: flex; align-items: center; justify-content: space-between; gap: 6px;
+        display: flex; flex-direction: column; gap: 5px;
         padding: 8px 9px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.08);
         background: rgba(255,255,255,0.03); cursor: pointer; min-width: 0; user-select: none;
       }
+      .f4-roll-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
       .f4-roll-tile.fq { background: rgba(255, 106, 0, 0.09); border-color: rgba(255, 106, 0, 0.42); }
-      .f4-roll-tile.assente { background: rgba(239, 68, 68, 0.16) !important; border-color: rgba(239, 68, 68, 0.65) !important; }
+      .f4-roll-tile.assente { background: rgba(239, 68, 68, 0.14) !important; border-color: rgba(239, 68, 68, 0.60) !important; }
       .f4-roll-tile.assente .f4-roll-name { color: #FCA5A5; text-decoration: line-through; }
       .f4-roll-name { font-size: 12px; font-weight: 800; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
       .f4-roll-sub { font-size: 10px; color: #9BA1A6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .f4-motivo-row { display: flex; gap: 4px; flex-wrap: wrap; }
+      .f4-motivo-chip {
+        padding: 2px 6px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.14);
+        background: rgba(0,0,0,0.3); color: #CBD5E1; font-size: 9.5px; font-weight: 800; cursor: pointer;
+      }
+      .f4-motivo-chip.active { background: #EF4444; color: #fff; border-color: #FCA5A5; }
+      .f4-motivo-chip.active[data-m-val="MALATO"] { background: #F59E0B; color: #0B0D11; border-color: #FEF08A; }
+      .f4-motivo-chip.active[data-m-val="ALTRO"] { background: #64748B; color: #fff; border-color: #94A3B8; }
+
       .f4-fq-tag { display: inline-block; background: #FF6A00; color: #0B0D11; font-size: 9px; font-weight: 900; padding: 1px 4px; border-radius: 4px; margin-right: 4px; }
       .f4-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
       .f4-dot.VALIDA { background: #22C55E; } .f4-dot.IN_SCADENZA { background: #F59E0B; } .f4-dot.SCADUTA, .f4-dot.MANCANTE { background: #EF4444; }
@@ -111,10 +155,10 @@
       .f4-fase-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 12px; cursor: pointer; }
       .f4-fase-title-wrap { display: flex; align-items: center; gap: 9px; min-width: 0; }
       .f4-neon-badge {
-        width: 34px; height: 34px; border-radius: 10px; flex-shrink: 0;
+        width: 28px; height: 28px; flex-shrink: 0;
         display: inline-flex; align-items: center; justify-content: center;
-        background: rgba(255, 106, 0, 0.12); border: 1px solid rgba(255, 106, 0, 0.34);
-        filter: drop-shadow(0 0 6px rgba(255, 106, 0, 0.35));
+        background: transparent; border: none;
+        filter: drop-shadow(0 0 7px rgba(255, 106, 0, 0.55));
       }
       .f4-sub-badge {
         width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
@@ -127,19 +171,33 @@
         padding: 8px 10px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.08);
         background: rgba(255,255,255,0.025); cursor: pointer; transition: all .15s ease;
       }
-      .f4-chip-ex.active {
-        background: rgba(255, 106, 0, 0.16); border-color: #FF6A00;
-        box-shadow: 0 0 12px rgba(255, 106, 0, 0.20);
-      }
-      .f4-chip-ex.active .f4-sub-badge {
-        background: rgba(255, 106, 0, 0.24); border-color: #FF8A2B;
-        filter: drop-shadow(0 0 6px rgba(255, 106, 0, 0.65));
-      }
+      .f4-chip-ex.active { background: rgba(255, 106, 0, 0.16); border-color: #FF6A00; box-shadow: 0 0 12px rgba(255, 106, 0, 0.20); }
+      .f4-chip-ex.active .f4-sub-badge { background: rgba(255, 106, 0, 0.24); border-color: #FF8A2B; filter: drop-shadow(0 0 6px rgba(255, 106, 0, 0.65)); }
       .f4-step { display: inline-flex; align-items: center; gap: 4px; flex-shrink: 0; }
       .f4-step button { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--border); background: var(--bg-input); color: #fff; font-weight: 800; cursor: pointer; }
       .f4-step input { width: 46px; text-align: center; padding: 3px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-input); color: #fff; font-weight: 800; font-size: 13px; }
 
-      /* CAMPO DA CALCIO 8 SETTORI: ORIZZONTALE SU PC, VERTICALE SU TELEFONO */
+      /* GRAFICO DOPPIA BARRA TARGET FIGC VS EFFETTIVO (STATISTICHE) */
+      .f4-paired-chart {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;
+        height: 152px; align-items: flex-end; padding: 22px 6px 6px;
+        border-bottom: 1px solid rgba(255,255,255,0.08); margin-top: 6px;
+      }
+      .f4-pcol { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+      .f4-pbars { display: flex; align-items: flex-end; gap: 5px; height: 102px; }
+      .f4-pbar-t {
+        width: 16px; border-radius: 5px 5px 0 0; position: relative;
+        background: linear-gradient(180deg, #FF8A2B 0%, #FF6A00 100%);
+        box-shadow: 0 0 10px rgba(255, 106, 0, 0.35);
+      }
+      .f4-pbar-r {
+        width: 16px; border-radius: 5px 5px 0 0; position: relative;
+        background: linear-gradient(180deg, #94A3B8 0%, #475569 100%);
+      }
+      .f4-pval { position: absolute; top: -15px; left: 50%; transform: translateX(-50%); font-size: 9.5px; font-weight: 800; white-space: nowrap; }
+      .f4-plbl { font-size: 10.5px; font-weight: 700; color: #9BA1A6; margin-top: 6px; text-align: center; }
+
+      /* CAMPO DA CALCIO 8 SETTORI: ORIZZONTALE PC / VERTICALE MOBILE */
       .f4-pitch-quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px; }
       .f4-pitch-wrap {
         background: linear-gradient(180deg, #0A2E1B 0%, #072214 100%);
@@ -151,88 +209,70 @@
         font-size: 10.5px; font-weight: 700; color: rgba(255,255,255,0.82); margin-bottom: 8px;
       }
       .f4-pitch-stage {
-        position: relative;
-        border: 2.5px solid rgba(255, 255, 255, 0.88);
-        border-radius: 8px;
-        overflow: hidden;
-        background: repeating-linear-gradient(90deg, #136339 0%, #136339 12.5%, #0F5330 12.5%, #0F5330 25%);
-        padding: 10px;
+        position: relative; border: 2.5px solid rgba(255, 255, 255, 0.88); border-radius: 8px;
+        overflow: hidden; background: repeating-linear-gradient(90deg, #136339 0%, #136339 12.5%, #0F5330 12.5%, #0F5330 25%); padding: 10px;
       }
-      /* Linee di campo realistiche ORIZZONTALI (PC) */
       .f4-pitch-lines { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
-      .f4-line-mid {
-        position: absolute; top: 0; bottom: 0; left: 50%; width: 2px;
-        background: rgba(255,255,255,0.75); transform: translateX(-50%);
-      }
-      .f4-line-circle {
-        position: absolute; top: 50%; left: 50%; width: 78px; height: 78px;
-        border: 2px solid rgba(255,255,255,0.75); border-radius: 50%;
-        transform: translate(-50%, -50%);
-      }
-      .f4-line-spot {
-        position: absolute; top: 50%; left: 50%; width: 6px; height: 6px;
-        background: rgba(255,255,255,0.9); border-radius: 50%;
-        transform: translate(-50%, -50%);
-      }
-      .f4-box-a {
-        position: absolute; left: 0; top: 20%; bottom: 20%; width: 13%;
-        border: 2px solid rgba(255,255,255,0.72); border-left: 0;
-      }
-      .f4-box-b {
-        position: absolute; right: 0; top: 20%; bottom: 20%; width: 13%;
-        border: 2px solid rgba(255,255,255,0.72); border-right: 0;
-      }
-      .f4-pitch-grid {
-        position: relative; z-index: 2;
-        display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 104px); gap: 8px;
-      }
+      .f4-line-mid { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: rgba(255,255,255,0.75); transform: translateX(-50%); }
+      .f4-line-circle { position: absolute; top: 50%; left: 50%; width: 78px; height: 78px; border: 2px solid rgba(255,255,255,0.75); border-radius: 50%; transform: translate(-50%, -50%); }
+      .f4-line-spot { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; background: rgba(255,255,255,0.9); border-radius: 50%; transform: translate(-50%, -50%); }
+      .f4-box-a { position: absolute; left: 0; top: 20%; bottom: 20%; width: 13%; border: 2px solid rgba(255,255,255,0.72); border-left: 0; }
+      .f4-box-b { position: absolute; right: 0; top: 20%; bottom: 20%; width: 13%; border: 2px solid rgba(255,255,255,0.72); border-right: 0; }
+      .f4-pitch-grid { position: relative; z-index: 2; display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(2, 104px); gap: 8px; }
 
-      /* Orientamento VERTICALE su Smartphone (< 680px) */
       @media (max-width: 680px) {
-        .f4-pitch-stage {
-          background: repeating-linear-gradient(180deg, #136339 0%, #136339 12.5%, #0F5330 12.5%, #0F5330 25%);
-          padding: 9px;
-        }
-        .f4-line-mid {
-          left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: 2px;
-          transform: translateY(-50%);
-        }
+        .f4-pitch-stage { background: repeating-linear-gradient(180deg, #136339 0%, #136339 12.5%, #0F5330 12.5%, #0F5330 25%); padding: 9px; }
+        .f4-line-mid { left: 0; right: 0; top: 50%; bottom: auto; width: auto; height: 2px; transform: translateY(-50%); }
         .f4-line-circle { width: 68px; height: 68px; }
-        .f4-box-a {
-          top: 0; bottom: auto; left: 22%; right: 22%; width: auto; height: 11%;
-          border: 2px solid rgba(255,255,255,0.72); border-top: 0;
-        }
-        .f4-box-b {
-          bottom: 0; top: auto; left: 22%; right: 22%; width: auto; height: 11%;
-          border: 2px solid rgba(255,255,255,0.72); border-bottom: 0;
-        }
-        .f4-pitch-grid {
-          grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 86px); gap: 8px;
-        }
+        .f4-box-a { top: 0; bottom: auto; left: 22%; right: 22%; width: auto; height: 11%; border: 2px solid rgba(255,255,255,0.72); border-top: 0; }
+        .f4-box-b { bottom: 0; top: auto; left: 22%; right: 22%; width: auto; height: 11%; border: 2px solid rgba(255,255,255,0.72); border-bottom: 0; }
+        .f4-pitch-grid { grid-template-columns: repeat(2, 1fr); grid-template-rows: repeat(4, 86px); gap: 8px; }
       }
 
       .f4-block {
         border-radius: 10px; padding: 7px 6px; cursor: pointer;
         display: flex; flex-direction: column; justify-content: space-between; align-items: center; text-align: center;
-        border: 1.5px solid rgba(255,255,255,0.48); user-select: none;
-        backdrop-filter: blur(2px); transition: transform .12s ease, box-shadow .15s ease;
+        border: 1.5px solid rgba(255,255,255,0.48); user-select: none; backdrop-filter: blur(2px);
+        transition: transform .12s ease, box-shadow .15s ease;
       }
       .f4-block.libero { background: rgba(16, 128, 67, 0.58); color: #FFFFFF; }
       .f4-block.cambio { background: rgba(234, 179, 8, 0.82); color: #0B0D11; border-color: #FEF08A; }
       .f4-block.occupato { background: rgba(220, 38, 38, 0.80); color: #FFFFFF; border-color: #FCA5A5; }
       .f4-block.sel {
-        outline: 3px solid #FF6A00;
-        background: rgba(255, 106, 0, 0.78) !important;
-        color: #0B0D11 !important;
-        border-color: #FFD0A6 !important;
-        box-shadow: 0 0 18px rgba(255, 106, 0, 0.65);
-        transform: scale(1.02);
+        outline: 3px solid #FF6A00; background: rgba(255, 106, 0, 0.78) !important;
+        color: #0B0D11 !important; border-color: #FFD0A6 !important;
+        box-shadow: 0 0 18px rgba(255, 106, 0, 0.65); transform: scale(1.02);
       }
-      .f4-blk-num {
-        font-size: 11px; font-weight: 900; padding: 1px 7px; border-radius: 999px;
-        background: rgba(0,0,0,0.35); color: #FFFFFF;
-      }
+      .f4-blk-num { font-size: 11px; font-weight: 900; padding: 1px 7px; border-radius: 999px; background: rgba(0,0,0,0.35); color: #FFFFFF; }
       .f4-block.sel .f4-blk-num { background: #0B0D11; color: #FF8A2B; }
+
+      /* TIMELINE ORARIA 15:00 - 22:00 */
+      .f4-tl-wrap { margin-top: 12px; padding: 10px; border-radius: 12px; background: rgba(255,255,255,0.025); border: 1px solid rgba(255,255,255,0.08); }
+      .f4-tl-axis { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; color: #9BA1A6; margin-bottom: 6px; }
+      .f4-tl-track { position: relative; min-height: 36px; border-radius: 8px; background: rgba(0,0,0,0.35); padding: 4px 0; overflow: hidden; }
+      .f4-tl-sel-band {
+        position: absolute; top: 0; bottom: 0; background: rgba(255, 106, 0, 0.16);
+        border-left: 1.5px dashed #FF8A2B; border-right: 1.5px dashed #FF8A2B; pointer-events: none;
+      }
+      .f4-tl-row { position: relative; height: 22px; margin-bottom: 4px; }
+      .f4-tl-row:last-child { margin-bottom: 0; }
+      .f4-tl-bar {
+        position: absolute; top: 0; height: 22px; border-radius: 6px; padding: 0 6px;
+        display: flex; align-items: center; font-size: 10px; font-weight: 800; color: #fff;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        background: linear-gradient(90deg, rgba(220,38,38,0.85), rgba(185,28,28,0.85));
+        border: 1px solid rgba(252,165,165,0.45);
+      }
+      .f4-tl-bar.partita { background: linear-gradient(90deg, #D97706, #B45309); border-color: #FDE68A; }
+
+      /* SWITCH RICORRENZA SETTIMANALE */
+      .f4-ric-box { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08); background: rgba(255,255,255,0.025); }
+      .f4-days-row { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+      .f4-day-pill {
+        padding: 5px 9px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.12);
+        background: var(--bg-input); color: #9BA1A6; font-size: 11px; font-weight: 800; cursor: pointer;
+      }
+      .f4-day-pill.active { background: #FF6A00; color: #0B0D11; border-color: #FF6A00; }
 
       .f4-conv-card {
         display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -240,9 +280,6 @@
         background: rgba(255,255,255,0.025); margin-bottom: 6px;
       }
       .f4-conv-card.selected-conv { border-color: rgba(255,106,0,0.55); background: rgba(255,106,0,0.08); }
-      .f4-bar-row { display: grid; grid-template-columns: 90px 1fr 48px; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 6px; }
-      .f4-bar-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
-      .f4-bar-fill { height: 100%; border-radius: 999px; background: #FF6A00; }
       .f4-btn-ic { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
     `;
     document.head.appendChild(st);
@@ -251,6 +288,12 @@
   function timeToMin(hhmm) {
     const p = String(hhmm || '00:00').split(':');
     return (parseInt(p[0], 10) || 0) * 60 + (parseInt(p[1], 10) || 0);
+  }
+
+  function addDaysIso(iso, days) {
+    const d = new Date(iso + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
   }
 
   async function renderAreaCampo(root, ctx) {
@@ -281,6 +324,7 @@
       editIdScheda: '',
       appello: [],
       assentiIds: new Set(),
+      assentiMotivi: {},
       fasiSel: { attivazione: [], analitica: [], situazionale: [], partita: [] },
       fasiMin: { attivazione: 20, analitica: 25, situazionale: 35, partita: 25 },
       fasiOpen: { attivazione: true, analitica: false, situazionale: false, partita: false },
@@ -301,12 +345,20 @@
       campoTipo: 'ALLENAMENTO',
       campoNote: '',
       campoBlocchiSel: [],
+      campoRicorrente: false,
+      campoRicDa: oggi,
+      campoRicA: addDaysIso(oggi, 30),
+      campoRicGiorni: [2, 4], // Mar, Gio default
       campoDataObj: null
     };
 
-    function applyIdealMinFromCat() {
+    function getModelloCorrente() {
       const cat = S.catsSel[0];
-      const mod = (init.modelliCategoria && init.modelliCategoria[cat]) || null;
+      return (init.modelliCategoria && init.modelliCategoria[cat]) || { durataIdeale: 90, targetMin: { attivazione: 20, analitica: 25, situazionale: 25, partita: 20 } };
+    }
+
+    function applyIdealMinFromCat() {
+      const mod = getModelloCorrente();
       if (mod && mod.targetMin && !S.editIdScheda) {
         FASI_ORDER.forEach((k) => { S.fasiMin[k] = mod.targetMin[k] || 20; });
       }
@@ -318,7 +370,7 @@
       const r = await window.AS_API.callApi('campo4.giocatoriAppello', { categorie: S.catsSel, dataSeduta: S.dataSeduta });
       if (r.ok && r.data) {
         S.appello = r.data.giocatori || [];
-        if (!preserveAssenti) S.assentiIds = new Set();
+        if (!preserveAssenti) { S.assentiIds = new Set(); S.assentiMotivi = {}; }
       }
     }
 
@@ -383,12 +435,15 @@
     }
 
     // =========================================================================
-    // TAB 1: SEDUTA & APPELLO (CON 16 ICONE TATTICHE NEON)
+    // TAB 1: SEDUTA & APPELLO (BARRA LIVE 4-SEGMENTI + DUPLICA + MOTIVI ASSENZA)
     // =========================================================================
     function renderTabSeduta(body) {
       const totApp = S.appello.length;
       const presApp = S.appello.filter((g) => !S.assentiIds.has(g.idAtleta)).length;
+      const mod = getModelloCorrente();
+      const idealeMin = Number(mod.durataIdeale || 90);
       const totMinEff = FASI_ORDER.reduce((sum, k) => sum + (S.fasiSel[k].length ? (Number(S.fasiMin[k]) || 0) : 0), 0);
+      const denomBar = Math.max(idealeMin, totMinEff, 1);
       const catsList = isSup ? init.tutteCategorie : init.mieCategorie;
 
       body.innerHTML = `
@@ -396,15 +451,38 @@
           <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
               <h2 class="card-title" style="margin:0;">${S.editIdScheda ? 'Modifica Seduta' : 'Nuova Seduta Allenamento'}</h2>
-              <div class="muted" style="font-size:12px;">Appello rapido + 4 Fasi FIGC (${totMinEff} min effettivi)</div>
+              <div class="muted" style="font-size:12px;">Appello rapido + 4 Fasi FIGC</div>
             </div>
-            ${S.editIdScheda ? '<button type="button" class="btn btn-secondary btn-sm" id="f4CancelEdit">Annulla modifica</button>' : ''}
+            <div class="flex gap-8">
+              ${!S.editIdScheda ? `<button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4DupLastBtn">${UI_ICONS.copy}<span>Duplica ultima</span></button>` : ''}
+              ${S.editIdScheda ? '<button type="button" class="btn btn-secondary btn-sm" id="f4CancelEdit">Annulla</button>' : ''}
+            </div>
+          </div>
+
+          <div class="f4-live-bar-wrap">
+            <div class="f4-live-bar-head">
+              <span class="muted">Avanzamento seduta (4 Fasi FIGC)</span>
+              <strong class="mono" style="color:${totMinEff > 0 ? '#FFA347' : '#9BA1A6'};">${totMinEff} / ${idealeMin} min ideali</strong>
+            </div>
+            <div class="f4-live-bar">
+              ${FASI_ORDER.map((k) => {
+                const m = S.fasiSel[k].length ? (Number(S.fasiMin[k]) || 0) : 0;
+                const w = m > 0 ? Math.max(2, Math.round((m / denomBar) * 100)) : 0;
+                return `<div class="f4-live-seg" style="width:${w}%;background:${FASI_COLORS[k]};"></div>`;
+              }).join('')}
+            </div>
+            <div class="f4-live-leg">
+              <span><i style="background:${FASI_COLORS.attivazione};"></i>Attivaz.</span>
+              <span><i style="background:${FASI_COLORS.analitica};"></i>Analitica</span>
+              <span><i style="background:${FASI_COLORS.situazionale};"></i>Situaz.</span>
+              <span><i style="background:${FASI_COLORS.partita};"></i>Partita</span>
+            </div>
           </div>
 
           <div class="mt-12">
             <label class="label-sm">Categorie allenate (tocca per selezionare)</label>
             <div class="f4-cat-pills mt-4">
-              ${catsList.map((c) => `<button type="button" class="f4-cat-pill ${S.catsSel.includes(c) ? 'active' : ''}" data-f4-cat="${U.esc(c)}">${U.esc(c)}</button>`).join('')}
+              ${catsList.map((c) => `<button type="button" class="f4-cat-pill ${S.catsSel.includes(c) ? 'active' : ''}" data-f4-cat="${U.esc(c)}"><span class="f4-cat-dot"></span><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${U.esc(c)}</span></button>`).join('')}
             </div>
           </div>
 
@@ -424,19 +502,28 @@
 
         <div class="card mt-12">
           <div class="flex between" style="align-items:center;">
-            <h3 class="card-title" style="margin:0;">Appello Giocatori (tocca solo gli assenti)</h3>
+            <h3 class="card-title" style="margin:0;">Appello Giocatori (tocca gli assenti)</h3>
             <span class="muted" style="font-size:11px;">FQ = Fuori Quota</span>
           </div>
           <div class="f4-roll-grid">
             ${S.appello.length === 0 ? '<div class="muted" style="grid-column:1/-1;font-size:12.5px;">Nessun atleta idoneo trovato per le categorie selezionate.</div>' : S.appello.map((g) => {
               const isAss = S.assentiIds.has(g.idAtleta);
+              const mot = S.assentiMotivi[g.idAtleta] || '';
               return `
                 <div class="f4-roll-tile ${g.isFuoriQuota ? 'fq' : ''} ${isAss ? 'assente' : ''}" data-f4-ass="${U.esc(g.idAtleta)}">
-                  <div style="min-width:0;">
-                    <div class="f4-roll-name">${g.isFuoriQuota ? '<span class="f4-fq-tag">FQ</span>' : ''}${U.esc(g.cognome)} ${U.esc(g.nome)}</div>
-                    <div class="f4-roll-sub">${isAss ? 'ASSENTE' : (g.numeroMaglia ? '#' + U.esc(g.numeroMaglia) + ' · ' : '') + U.esc(g.categoriaPrincipale)}</div>
+                  <div class="f4-roll-top">
+                    <div style="min-width:0;">
+                      <div class="f4-roll-name">${g.isFuoriQuota ? '<span class="f4-fq-tag">FQ</span>' : ''}${U.esc(g.cognome)} ${U.esc(g.nome)}</div>
+                      <div class="f4-roll-sub">${isAss ? (mot || 'ASSENTE') : (g.numeroMaglia ? '#' + U.esc(g.numeroMaglia) + ' · ' : '') + U.esc(g.categoriaPrincipale)}</div>
+                    </div>
+                    <span class="f4-dot ${U.esc(g.statoVisita)}" title="Visita: ${U.esc(g.statoVisita)}"></span>
                   </div>
-                  <span class="f4-dot ${U.esc(g.statoVisita)}" title="Visita: ${U.esc(g.statoVisita)}"></span>
+                  ${isAss ? `
+                  <div class="f4-motivo-row" onclick="event.stopPropagation()">
+                    ${[['INFORTUNATO', 'Inf.'], ['MALATO', 'Mal.'], ['ALTRO', 'Altro']].map(([val, lbl]) => `
+                      <button type="button" class="f4-motivo-chip ${mot === val ? 'active' : ''}" data-m-id="${U.esc(g.idAtleta)}" data-m-val="${val}">${lbl}</button>
+                    `).join('')}
+                  </div>` : ''}
                 </div>`;
             }).join('')}
           </div>
@@ -499,12 +586,42 @@
         </div>
       `;
 
+      // Duplica ultima seduta (1 clic)
+      const btnDup = U.$('f4DupLastBtn');
+      if (btnDup) btnDup.addEventListener('click', async () => {
+        btnDup.disabled = true;
+        if (!S.allenamentiData) await loadStats();
+        btnDup.disabled = false;
+        const storico = (S.allenamentiData && S.allenamentiData.storico) || [];
+        if (!storico.length) { U.toast('Nessuna seduta precedente trovata da duplicare.'); return; }
+        const last = storico[0];
+        S.editIdScheda = '';
+        S.dataSeduta = oggi;
+        S.intensita = last.intensita || 'MEDIA';
+        S.fasiSel = {
+          attivazione: last.fase1 ? last.fase1.split(', ').filter(Boolean) : [],
+          analitica: last.fase2 ? last.fase2.split(', ').filter(Boolean) : [],
+          situazionale: last.fase3 ? last.fase3.split(', ').filter(Boolean) : [],
+          partita: last.fase4 ? last.fase4.split(', ').filter(Boolean) : []
+        };
+        S.fasiMin = {
+          attivazione: last.min1 || 20,
+          analitica: last.min2 || 25,
+          situazionale: last.min3 || 35,
+          partita: last.min4 || 25
+        };
+        S.fasiOpen = { attivazione: true, analitica: true, situazionale: true, partita: true };
+        U.toast('Struttura dell\'ultima seduta (' + U.fmtDataIta(last.data) + ') duplicata! Aggiorna solo gli assenti.');
+        drawBody();
+      });
+
       const btnCan = U.$('f4CancelEdit');
       if (btnCan) btnCan.addEventListener('click', () => {
         S.editIdScheda = '';
         S.fasiSel = { attivazione: [], analitica: [], situazionale: [], partita: [] };
         S.noteSeduta = '';
         S.assentiIds = new Set();
+        S.assentiMotivi = {};
         drawBody();
       });
 
@@ -526,8 +643,21 @@
 
       body.querySelectorAll('[data-f4-ass]').forEach((tile) => tile.addEventListener('click', () => {
         const id = tile.dataset.f4Ass;
-        if (S.assentiIds.has(id)) S.assentiIds.delete(id);
-        else S.assentiIds.add(id);
+        if (S.assentiIds.has(id)) {
+          S.assentiIds.delete(id);
+          delete S.assentiMotivi[id];
+        } else {
+          S.assentiIds.add(id);
+        }
+        drawBody();
+      }));
+
+      body.querySelectorAll('[data-m-id]').forEach((btnM) => btnM.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btnM.dataset.mId;
+        const val = btnM.dataset.mVal;
+        if (S.assentiMotivi[id] === val) delete S.assentiMotivi[id];
+        else S.assentiMotivi[id] = val;
         drawBody();
       }));
 
@@ -589,7 +719,8 @@
           fase3: S.fasiSel.situazionale, min3: S.fasiMin.situazionale,
           fase4: S.fasiSel.partita, min4: S.fasiMin.partita,
           note: S.noteSeduta,
-          assentiIds: Array.from(S.assentiIds)
+          assentiIds: Array.from(S.assentiIds),
+          assentiMotivi: S.assentiMotivi
         });
         btn.disabled = false;
         U.toast(r.ok ? r.message : r.error);
@@ -598,6 +729,8 @@
           S.fasiSel = { attivazione: [], analitica: [], situazionale: [], partita: [] };
           S.noteSeduta = '';
           S.assentiIds = new Set();
+          S.assentiMotivi = {};
+          S.convDataObj = null; // forza ricaricamento motivi assenza in Convocabili
           await loadStats();
           S.tab = 'stats';
           drawShell();
@@ -606,12 +739,20 @@
     }
 
     // =========================================================================
-    // TAB 2: STATISTICHE & STORICO SEDUTE
+    // TAB 2: STATISTICHE (GRAFICO A DOPPIA BARRA TARGET FIGC VS EFFETTIVO)
     // =========================================================================
     function renderTabStats(body) {
       const d = S.allenamentiData || { storico: [], suggerimento: '', stats: { totaleSedute: 0, minutiTotali: 0, durataMediaSeduta: 0, mediaPresenzePerc: 0, ripartizionePerc: {}, classificaPresenze: [], topEsercizi: [] } };
       const st = d.stats;
       const mod = st.modelloTarget || { targetPerc: { attivazione: 20, analitica: 25, situazionale: 30, partita: 25 } };
+
+      const colsPaired = [
+        ['Attivazione', mod.targetPerc.attivazione || 20, st.ripartizionePerc.attivazione || 0],
+        ['Analitica', mod.targetPerc.analitica || 25, st.ripartizionePerc.analitica || 0],
+        ['Situazionale', mod.targetPerc.situazionale || 30, st.ripartizionePerc.situazionale || 0],
+        ['Partita', mod.targetPerc.partita || 25, st.ripartizionePerc.partita || 0]
+      ];
+      const maxP = Math.max(45, ...colsPaired.map((c) => Math.max(c[1], c[2])));
 
       body.innerHTML = `
         ${isSup ? `
@@ -649,17 +790,27 @@
           </div>
 
           <div class="card mt-12">
-            <h3 class="card-title">Ripartizione 4 Fasi FIGC (Ultime ${st.seduteMesocicloCount || 0} sedute)</h3>
-            ${[['Attivazione', st.ripartizionePerc.attivazione || 0, mod.targetPerc.attivazione],
-               ['Analitica', st.ripartizionePerc.analitica || 0, mod.targetPerc.analitica],
-               ['Situazionale', st.ripartizionePerc.situazionale || 0, mod.targetPerc.situazionale],
-               ['Partita', st.ripartizionePerc.partita || 0, mod.targetPerc.partita]]
-              .map(([lbl, real, targ]) => `
-                <div class="f4-bar-row">
-                  <span><strong>${lbl}</strong><div class="muted" style="font-size:10px;">Target ${targ}%</div></span>
-                  <div class="f4-bar-track"><div class="f4-bar-fill" style="width:${Math.min(100, real)}%;"></div></div>
-                  <strong class="mono">${real}%</strong>
-                </div>`).join('')}
+            <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:6px;">
+              <h3 class="card-title" style="margin:0;">Target FIGC vs Effettivo (Ultime ${st.seduteMesocicloCount || 0} sedute)</h3>
+              <div style="display:flex;gap:10px;font-size:11px;font-weight:700;">
+                <span style="color:#FF8A2B;">■ Target FIGC</span>
+                <span style="color:#94A3B8;">■ Effettivo</span>
+              </div>
+            </div>
+            <div class="f4-paired-chart">
+              ${colsPaired.map(([lbl, targ, real]) => {
+                const hT = Math.max(8, Math.round((targ / maxP) * 100));
+                const hR = Math.max(4, Math.round((real / maxP) * 100));
+                return `
+                  <div class="f4-pcol">
+                    <div class="f4-pbars">
+                      <div class="f4-pbar-t" style="height:${hT}%;"><span class="f4-pval" style="color:#FFA347;">${targ}%</span></div>
+                      <div class="f4-pbar-r" style="height:${hR}%;"><span class="f4-pval" style="color:#CBD5E1;">${real}%</span></div>
+                    </div>
+                    <div class="f4-plbl">${lbl}</div>
+                  </div>`;
+              }).join('')}
+            </div>
           </div>
 
           <div class="card mt-12">
@@ -710,6 +861,7 @@
         S.intensita = s.intensita;
         S.noteSeduta = s.note;
         S.assentiIds = new Set(s.assentiIds || []);
+        S.assentiMotivi = Object.assign({}, s.assentiMotivi || {});
         S.fasiSel = {
           attivazione: s.fase1 ? s.fase1.split(', ').filter(Boolean) : [],
           analitica: s.fase2 ? s.fase2.split(', ').filter(Boolean) : [],
@@ -730,11 +882,19 @@
     }
 
     // =========================================================================
-    // TAB 3: CONVOCABILI + DISCIPLINARE
+    // TAB 3: CONVOCABILI + DISCIPLINARE + SEGNALAZIONI INFORTUNI SETTIMANA
     // =========================================================================
     function renderTabConvocabili(body) {
       const c = S.convDataObj || { rosaDisponibili: [], fuoriQuotaDisponibili: [], nonDisponibili: [], disciplinare: [] };
       const catsList = isSup ? init.tutteCategorie : init.mieCategorie;
+
+      const renderAssBadge = (g) => {
+        if (!g.assenzaRecente || !g.assenzaRecente.motivo) return '';
+        const m = g.assenzaRecente.motivo;
+        const dt = g.assenzaRecente.data ? ' ' + g.assenzaRecente.data.slice(8, 10) + '/' + g.assenzaRecente.data.slice(5, 7) : '';
+        const cls = m === 'INFORTUNATO' ? 'badge-err' : 'badge-warn';
+        return `<span class="badge ${cls}">${U.esc(m)}${dt}</span>`;
+      };
 
       body.innerHTML = `
         <div class="card card-accent">
@@ -771,9 +931,10 @@
                 <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                   ${sel ? UI_ICONS.checkOn : UI_ICONS.checkOff}
                   <div style="min-width:0;">
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
                       <strong>${U.esc(g.nomeCompleto)}</strong>
                       ${g.diffidato ? `<span class="badge badge-warn f4-btn-ic">${UI_ICONS.warn} DIFFIDATO</span>` : ''}
+                      ${renderAssBadge(g)}
                     </div>
                     <div class="muted" style="font-size:11px;">${U.esc(g.enteTesseramento)} · Visita: ${g.statoVisita === 'IN_SCADENZA' ? 'In scad. ' + U.fmtDataIta(g.scadenzaVisita) : 'OK'}</div>
                   </div>
@@ -791,7 +952,10 @@
                 <div style="display:flex;align-items:center;gap:9px;min-width:0;">
                   ${sel ? UI_ICONS.checkOn : UI_ICONS.checkOff}
                   <div style="min-width:0;">
-                    <strong>${U.esc(g.nomeCompleto)}</strong> <span class="f4-fq-tag">FQ</span>
+                    <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
+                      <strong>${U.esc(g.nomeCompleto)}</strong> <span class="f4-fq-tag">FQ</span>
+                      ${renderAssBadge(g)}
+                    </div>
                     <div class="muted" style="font-size:11px;">${U.esc(g.categoriaPrincipale)} · ${U.esc(g.motivoFuoriQuota)}</div>
                   </div>
                 </div>
@@ -931,7 +1095,7 @@
     }
 
     // =========================================================================
-    // TAB 4: CAMPO CONDIVISO (8 SETTORI — ORIZZONTALE PC / VERTICALE MOBILE)
+    // TAB 4: CAMPO CONDIVISO (8 SETTORI + TIMELINE 15-22 + RICORRENZA)
     // =========================================================================
     function renderTabCampo(body) {
       const cd = S.campoDataObj || { prenotazioniGiorno: [], storicoPrenotazioni: [], richieste: [] };
@@ -966,6 +1130,25 @@
             <div style="font-size:9.5px;font-weight:700;opacity:.92;">${U.esc(sub)}</div>
           </div>`;
       }
+
+      // Timeline 15:00 (900 min) -> 22:00 (1320 min) = 420 min
+      const TL_START = 900, TL_SPAN = 420;
+      const toPct = (m) => Math.max(0, Math.min(100, ((m - TL_START) / TL_SPAN) * 100));
+      const selLeft = toPct(startSel);
+      const selWidth = Math.max(0, toPct(endSel) - selLeft);
+      const tlRowsHtml = cd.prenotazioniGiorno.map((p) => {
+        const l = toPct(timeToMin(p.oraInizio));
+        const r = toPct(timeToMin(p.oraFine));
+        const w = Math.max(6, r - l);
+        return `
+          <div class="f4-tl-row">
+            <div class="f4-tl-bar ${p.tipoAttivita === 'PARTITA' ? 'partita' : ''}" style="left:${l.toFixed(1)}%;width:${w.toFixed(1)}%;" title="${U.esc(p.categoria)} (${p.oraInizio}-${p.oraFine}) · Settori ${p.blocchi.join(',')}">
+              ${U.esc(p.categoria)} · #${p.blocchi.join(',')}
+            </div>
+          </div>`;
+      }).join('');
+
+      const GIORNI_LBL = [[1, 'Lun'], [2, 'Mar'], [3, 'Mer'], [4, 'Gio'], [5, 'Ven'], [6, 'Sab'], [0, 'Dom']];
 
       body.innerHTML = `
         <div class="card card-accent">
@@ -1019,13 +1202,41 @@
                 <div class="f4-pitch-grid">${blocksHtml}</div>
               </div>
             </div>
+
+            <!-- TIMELINE ORARIA 15:00 - 22:00 -->
+            <div class="f4-tl-wrap">
+              <div class="f4-tl-axis">
+                <span>15:00</span><span>16:00</span><span>17:00</span><span>18:00</span><span>19:00</span><span>20:00</span><span>21:00</span><span>22:00</span>
+              </div>
+              <div class="f4-tl-track">
+                ${selWidth > 0 ? `<div class="f4-tl-sel-band" style="left:${selLeft.toFixed(1)}%;width:${selWidth.toFixed(1)}%;"></div>` : ''}
+                ${tlRowsHtml || '<div class="muted" style="font-size:11px;text-align:center;line-height:28px;">Nessun turno occupato tra le 15:00 e le 22:00</div>'}
+              </div>
+            </div>
+
             <div class="muted mt-8" style="font-size:12px;">
               Settori selezionati: <strong style="color:#FFA347;">${S.campoBlocchiSel.length ? '#' + S.campoBlocchiSel.slice().sort((a, b) => a - b).join(', #') : 'Nessuno'}</strong>
             </div>
           </div>
 
+          <!-- RICORRENZA SETTIMANALE -->
+          <div class="f4-ric-box">
+            <label class="flex between" style="align-items:center;cursor:pointer;">
+              <span class="f4-btn-ic" style="font-size:12.5px;font-weight:800;color:#fff;">${UI_ICONS.repeat}<span>Ripeti ogni settimana</span></span>
+              <input type="checkbox" id="f4RicChk" ${S.campoRicorrente ? 'checked' : ''} style="width:18px;height:18px;accent-color:#FF6A00;">
+            </label>
+            ${S.campoRicorrente ? `
+            <div class="grid cols-2 mt-8">
+              <div><label class="label-sm">Dal</label><input type="date" class="input input-sm" id="f4RicDa" value="${U.esc(S.campoRicDa)}"></div>
+              <div><label class="label-sm">Al</label><input type="date" class="input input-sm" id="f4RicA" value="${U.esc(S.campoRicA)}"></div>
+            </div>
+            <div class="f4-days-row">
+              ${GIORNI_LBL.map(([num, lbl]) => `<button type="button" class="f4-day-pill ${S.campoRicGiorni.includes(num) ? 'active' : ''}" data-f4-rday="${num}">${lbl}</button>`).join('')}
+            </div>` : ''}
+          </div>
+
           <button type="button" class="btn btn-primary mt-12" style="width:100%;" id="f4SavePrenBtn" ${isPassata ? 'disabled' : ''}>
-            ${isPassata ? 'Data passata (sola lettura)' : 'Conferma Prenotazione Campo'}
+            ${isPassata ? 'Data passata (sola lettura)' : (S.campoRicorrente ? 'Conferma Prenotazione Ricorrente' : 'Conferma Prenotazione Campo')}
           </button>
         </div>
 
@@ -1068,9 +1279,7 @@
       `;
 
       const shiftDay = async (delta) => {
-        const d = new Date(S.campoData + 'T00:00:00');
-        d.setDate(d.getDate() + delta);
-        S.campoData = d.toISOString().slice(0, 10);
+        S.campoData = addDaysIso(S.campoData, delta);
         await loadCampo();
         drawBody();
       };
@@ -1084,6 +1293,25 @@
       U.$('f4OraOut').addEventListener('change', (e) => { S.campoOraFine = e.target.value; drawBody(); });
       U.$('f4CampoTipo').addEventListener('change', (e) => { S.campoTipo = e.target.value; });
       U.$('f4CampoNote').addEventListener('input', (e) => { S.campoNote = e.target.value; });
+
+      U.$('f4RicChk').addEventListener('change', (e) => {
+        S.campoRicorrente = e.target.checked;
+        if (S.campoRicorrente) {
+          S.campoRicDa = S.campoData;
+          S.campoRicA = addDaysIso(S.campoData, 30);
+        }
+        drawBody();
+      });
+      if (S.campoRicorrente) {
+        U.$('f4RicDa').addEventListener('change', (e) => { S.campoRicDa = e.target.value; });
+        U.$('f4RicA').addEventListener('change', (e) => { S.campoRicA = e.target.value; });
+        body.querySelectorAll('[data-f4-rday]').forEach((b) => b.addEventListener('click', () => {
+          const n = parseInt(b.dataset.f4Rday, 10);
+          const idx = S.campoRicGiorni.indexOf(n);
+          if (idx >= 0) S.campoRicGiorni.splice(idx, 1); else S.campoRicGiorni.push(n);
+          drawBody();
+        }));
+      }
 
       body.querySelectorAll('[data-f4-qblk]').forEach((b) => b.addEventListener('click', () => {
         if (isPassata) return;
@@ -1101,12 +1329,17 @@
 
       U.$('f4SavePrenBtn').addEventListener('click', async () => {
         if (!S.campoBlocchiSel.length) { U.toast('Seleziona almeno un settore del campo.'); return; }
+        if (S.campoRicorrente && !S.campoRicGiorni.length) { U.toast('Seleziona almeno un giorno della settimana.'); return; }
         const btn = U.$('f4SavePrenBtn');
         btn.disabled = true; btn.textContent = 'Salvataggio...';
         const r = await window.AS_API.callApi('campo4.salvaPrenotazione', {
           data: S.campoData, campo: S.campoId, blocchi: S.campoBlocchiSel,
           oraInizio: S.campoOraInizio, oraFine: S.campoOraFine,
-          tipoAttivita: S.campoTipo, categoria: S.campoCat, note: S.campoNote
+          tipoAttivita: S.campoTipo, categoria: S.campoCat, note: S.campoNote,
+          ricorrente: S.campoRicorrente,
+          dataDa: S.campoRicDa,
+          dataA: S.campoRicA,
+          giorniSettimana: S.campoRicGiorni
         });
         btn.disabled = false;
         U.toast(r.ok ? r.message : r.error);

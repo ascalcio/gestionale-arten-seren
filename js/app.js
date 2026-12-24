@@ -13,7 +13,9 @@
     shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l8 3.5v5.5c0 4.8-3.4 8-8 9-4.6-1-8-4.2-8-9V6.5L12 3z"/></svg>',
     user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.5-7 8-7s8 3 8 7"/></svg>',
     heart: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg>',
-    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>'
+    more: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="19" cy="12" r="1.5"/></svg>',
+    chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.4 8.4 0 0 1-12 7.5L3 20l1.3-4.6A8.4 8.4 0 1 1 21 11.5z"/></svg>',
+    tools: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>'
   };
 
   const CATEGORIE_FALLBACK = [
@@ -117,7 +119,11 @@
       items.push({ id: 'simulatore', label: 'Quote', fullLabel: 'Quote, Fratelli & Borsa', icon: ICONS.calc });
     }
     if (ruolo === 'DIREZIONE' || ruolo === 'MISTER') {
-      items.push({ id: 'campo', label: 'Campo', fullLabel: 'Allenamenti & Campi', icon: ICONS.field });
+      items.push({ id: 'campo', label: 'Campo', fullLabel: 'Allenamenti, Partite & Campi', icon: ICONS.field });
+    }
+    items.push({ id: 'comunicazioni', label: 'Avvisi', fullLabel: 'Hub Comunicazioni', icon: ICONS.chat });
+    if (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA') {
+      items.push({ id: 'strumenti', label: 'Pro', fullLabel: 'Fabbisogno, Pre-iscr. & Export', icon: ICONS.tools });
     }
     if (ruolo === 'DIREZIONE') {
       items.push({ id: 'utenti', label: 'Utenti', fullLabel: 'Utenti, Ruoli & PIN', icon: ICONS.shield });
@@ -230,7 +236,8 @@
     if (viewId === 'materiale' && window.AS_FASE3) return window.AS_FASE3.renderMateriale(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'simulatore') return renderSimulatore(root);
     if (viewId === 'campo' && window.AS_FASE4) return window.AS_FASE4.renderAreaCampo(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
-
+    if (viewId === 'comunicazioni' && window.AS_FASE5) return window.AS_FASE5.renderComunicazioni(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
+    if (viewId === 'strumenti' && window.AS_FASE5) return window.AS_FASE5.renderStrumentiPro(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'utenti') return renderUtenti(root);
     if (viewId === 'sistema') return renderSistema(root);
     if (viewId === 'roadmap') return renderRoadmapRuolo(root);
@@ -840,6 +847,33 @@
       window.AS_API.saveSession(res.token, res.user, res.permissions);
       enterApp(res.user, res.permissions, 'LIVE');
     });
+
+    // Modalita pubblica Pre-iscrizione Self-Service (?preiscrizione=1)
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      if (qs.get('preiscrizione') === '1' && window.AS_FASE5 && window.AS_FASE5.renderPublicPreiscrizione) {
+        window.AS_FASE5.renderPublicPreiscrizione();
+        return;
+      }
+    } catch (_) {}
+
+    // Ricerca globale atleta dall'header
+    const gsBtn = $('globalSearchBtn');
+    if (gsBtn) {
+      gsBtn.addEventListener('click', () => {
+        if (!state.user || !window.AS_FASE5) return;
+        window.AS_FASE5.openGlobalSearch(
+          { mode: state.mode, user: state.user, stagioneAttiva: state.stagioneAttiva },
+          (idAtleta) => {
+            openView('atleti');
+            setTimeout(() => {
+              const row = document.querySelector('[data-open-atleta="' + idAtleta + '"], [data-atleta-id="' + idAtleta + '"]');
+              if (row) row.click();
+            }, 450);
+          }
+        );
+      });
+    }
 
     // Ripristina sessione attiva se live
     const saved = window.AS_API.getSession();

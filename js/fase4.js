@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v4.4.2 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.0.0 — Stadium Night Pro Edition)
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -40,7 +40,9 @@
     checkOn: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FF7A1A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4" fill="#FF6A00" fill-opacity="0.22"/><path d="M8 12.2l2.6 2.6 5.4-5.6"/></svg>',
     checkOff: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#64748B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/></svg>',
     chevLeft: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>',
-    chevRight: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>'
+    chevRight: '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>',
+    partite: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h12v4a6 6 0 0 1-12 0V4z" fill="currentColor" fill-opacity="0.16"/><path d="M6 6H3.5a2 2 0 0 0 0 4H6M18 6h2.5a2 2 0 0 1 0 4H18"/><path d="M12 14v5M8.5 19h7"/></svg>',
+    pdf: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" fill="currentColor" fill-opacity="0.14"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>'
   };
 
   // ===========================================================================
@@ -73,7 +75,47 @@
     const st = document.createElement('style');
     st.id = 'asFase4Css';
     st.textContent = `
-      .f4-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+      .f4-tabs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px; margin-bottom: 12px; }
+      .f4-draft-pill {
+        display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 999px;
+        background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(56, 189, 248, 0.45);
+        color: #7DD3FC; font-size: 10.5px; font-weight: 800;
+      }
+      /* PARTITE (5ª SCHEDA) */
+      .f4-sb-card {
+        background: linear-gradient(135deg, rgba(255,106,0,0.16) 0%, rgba(15,23,42,0.85) 55%, rgba(255,106,0,0.10) 100%);
+        border: 1.5px solid rgba(255,106,0,0.45); border-radius: 14px; padding: 14px 12px; text-align: center;
+      }
+      .f4-sb-row { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 8px; }
+      .f4-sb-team { font-size: 13px; font-weight: 900; color: #fff; text-transform: uppercase; letter-spacing: .3px; }
+      .f4-sb-team.us { color: #FF8A2B; }
+      .f4-sb-score { font-size: 26px; font-weight: 900; color: #fff; font-family: var(--mono, monospace); line-height: 1; }
+      .f4-sb-sub { font-size: 11px; color: #CBD5E1; margin-top: 6px; font-weight: 700; }
+      .f4-tempi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 7px; margin-top: 10px; }
+      .f4-tempo-box {
+        padding: 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.09);
+        background: rgba(255,255,255,0.03); text-align: center;
+      }
+      .f4-tempo-inputs { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 5px; }
+      .f4-tempo-inputs input { width: 46px; text-align: center; padding: 4px; border-radius: 8px; border: 1px solid var(--border); background: var(--bg-input); color: #fff; font-weight: 900; font-size: 14px; }
+      .f4-p-row {
+        padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(255,255,255,0.08);
+        background: rgba(255,255,255,0.025); margin-bottom: 7px;
+      }
+      .f4-p-row.sel { border-color: rgba(255,106,0,0.5); background: rgba(255,106,0,0.07); }
+      .f4-p-mins { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-top: 7px; }
+      .f4-p-min-inp { width: 44px; text-align: center; padding: 4px 2px; border-radius: 7px; border: 1px solid var(--border); background: var(--bg-input); color: #fff; font-weight: 800; font-size: 12px; }
+      .f4-imp-grp { display: inline-flex; gap: 4px; }
+      .f4-imp-btn {
+        padding: 4px 7px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.12);
+        background: rgba(0,0,0,0.3); color: #9BA1A6; font-size: 10px; font-weight: 800; cursor: pointer;
+      }
+      .f4-imp-btn.active[data-imp="TOP"] { background: #16A34A; color: #fff; border-color: #86EFAC; }
+      .f4-imp-btn.active[data-imp="NORMALE"] { background: #475569; color: #fff; border-color: #94A3B8; }
+      .f4-imp-btn.active[data-imp="BASSO"] { background: #DC2626; color: #fff; border-color: #FCA5A5; }
+      .f4-hbar-row { display: grid; grid-template-columns: 120px 1fr 48px; align-items: center; gap: 8px; margin-bottom: 7px; font-size: 11.5px; }
+      .f4-hbar-track { height: 10px; border-radius: 999px; background: rgba(255,255,255,0.08); overflow: hidden; }
+      .f4-hbar-fill { height: 100%; border-radius: 999px; transition: width .2s ease; }
       .f4-tab {
         display: inline-flex; align-items: center; justify-content: center; gap: 5px;
         padding: 9px 6px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.08);
@@ -425,8 +467,62 @@
       campoRicDa: oggi,
       campoRicA: addDaysIso(oggi, 30),
       campoRicGiorni: [2, 4], // Mar, Gio default
-      campoDataObj: null
+      campoDataObj: null,
+      // 5ª Scheda: Partite
+      partSubTab: 'nuova', // nuova | storico | stagione
+      partEditId: '',
+      partCat: (init.mieCategorie[0] || init.tutteCategorie[0] || 'PRIMA SQUADRA'),
+      partData: oggi,
+      partAvversario: '',
+      partLuogo: 'CASA',
+      partNote: '',
+      partTempi: [{ nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }],
+      partPool: [],
+      partConvMap: {}, // idAtleta -> { sel, minutiTempi:[], impegno:'NORMALE' }
+      partiteData: null,
+      partDetailId: '',
+      hasOfflineDraft: false
     };
+
+    const DRAFT_KEY = 'as_f4_seduta_draft_' + ((ctx.user && ctx.user.id) || 'u');
+    function saveSedutaDraft() {
+      if (S.editIdScheda) return;
+      try {
+        localStorage.setItem(DRAFT_KEY, JSON.stringify({
+          ts: Date.now(),
+          catsSel: S.catsSel,
+          dataSeduta: S.dataSeduta,
+          intensita: S.intensita,
+          noteSeduta: S.noteSeduta,
+          assentiIds: Array.from(S.assentiIds),
+          assentiMotivi: S.assentiMotivi,
+          fasiSel: S.fasiSel,
+          fasiMin: S.fasiMin
+        }));
+        S.hasOfflineDraft = true;
+      } catch (_) {}
+    }
+    function clearSedutaDraft() {
+      try { localStorage.removeItem(DRAFT_KEY); } catch (_) {}
+      S.hasOfflineDraft = false;
+    }
+    (function restoreDraft() {
+      try {
+        const raw = localStorage.getItem(DRAFT_KEY);
+        if (!raw) return;
+        const d = JSON.parse(raw);
+        if (!d || (Date.now() - (d.ts || 0)) > 72 * 3600000) { localStorage.removeItem(DRAFT_KEY); return; }
+        if (Array.isArray(d.catsSel) && d.catsSel.length) S.catsSel = d.catsSel;
+        if (d.dataSeduta) S.dataSeduta = d.dataSeduta;
+        if (d.intensita) S.intensita = d.intensita;
+        if (typeof d.noteSeduta === 'string') S.noteSeduta = d.noteSeduta;
+        if (Array.isArray(d.assentiIds)) S.assentiIds = new Set(d.assentiIds);
+        if (d.assentiMotivi && typeof d.assentiMotivi === 'object') S.assentiMotivi = d.assentiMotivi;
+        if (d.fasiSel && typeof d.fasiSel === 'object') S.fasiSel = d.fasiSel;
+        if (d.fasiMin && typeof d.fasiMin === 'object') S.fasiMin = d.fasiMin;
+        S.hasOfflineDraft = true;
+      } catch (_) {}
+    })();
 
     function getModelloCorrente() {
       const cat = S.catsSel[0];
@@ -480,6 +576,35 @@
       }
     }
 
+    async function loadPartite() {
+      const r = await window.AS_API.callApi('campo4.partiteList', { categoria: 'TUTTE' });
+      if (r.ok && r.data) S.partiteData = r.data;
+    }
+
+    async function loadPartitaPool(preserveConv) {
+      const r = await window.AS_API.callApi('campo4.convocabili', {
+        categoria: S.partCat,
+        dataEvento: S.partData
+      });
+      if (r.ok && r.data) {
+        const pool = (r.data.rosaDisponibili || []).concat(r.data.fuoriQuotaDisponibili || []);
+        S.partPool = pool;
+        if (!preserveConv) {
+          const numT = S.partCat === 'PRIMA SQUADRA' ? 2 : 4;
+          const defMin = S.partCat === 'PRIMA SQUADRA' ? 45 : 15;
+          const map = {};
+          pool.forEach((g) => {
+            map[g.idAtleta] = {
+              sel: !g.isFuoriQuota,
+              minutiTempi: Array.from({ length: numT }, () => (!g.isFuoriQuota ? defMin : 0)),
+              impegno: 'NORMALE'
+            };
+          });
+          S.partConvMap = map;
+        }
+      }
+    }
+
     function drawShell() {
       root.innerHTML = `
         <div class="f4-tabs">
@@ -487,6 +612,7 @@
           <button type="button" class="f4-tab ${S.tab === 'stats' ? 'active' : ''}" data-f4-tab="stats">${UI_ICONS.stats}<span>Statistiche</span></button>
           <button type="button" class="f4-tab ${S.tab === 'convocabili' ? 'active' : ''}" data-f4-tab="convocabili">${UI_ICONS.convocabili}<span>Convocabili</span></button>
           <button type="button" class="f4-tab ${S.tab === 'campo' ? 'active' : ''}" data-f4-tab="campo">${UI_ICONS.campo}<span>Campo</span></button>
+          <button type="button" class="f4-tab ${S.tab === 'partite' ? 'active' : ''}" data-f4-tab="partite">${UI_ICONS.partite}<span>Partite</span></button>
         </div>
         <div id="f4Body"></div>
       `;
@@ -496,6 +622,10 @@
         if (S.tab === 'stats' && !S.allenamentiData) await loadStats();
         if (S.tab === 'convocabili' && !S.convDataObj) await loadConvocabili();
         if (S.tab === 'campo' && !S.campoDataObj) await loadCampo();
+        if (S.tab === 'partite') {
+          if (!S.partiteData) await loadPartite();
+          if (!S.partPool.length) await loadPartitaPool(false);
+        }
         drawBody();
       }));
       drawBody();
@@ -508,6 +638,7 @@
       else if (S.tab === 'stats') renderTabStats(body);
       else if (S.tab === 'convocabili') renderTabConvocabili(body);
       else if (S.tab === 'campo') renderTabCampo(body);
+      else if (S.tab === 'partite') renderTabPartite(body);
     }
 
     // =========================================================================
@@ -530,6 +661,7 @@
               <div class="muted" style="font-size:12px;">Appello rapido + 4 Fasi FIGC</div>
             </div>
             <div class="flex gap-8">
+              ${S.hasOfflineDraft && !S.editIdScheda ? `<span class="f4-draft-pill">Bozza offline <button type="button" id="f4ClearDraftBtn" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:900;padding:0 2px;">✕</button></span>` : ''}
               ${!S.editIdScheda ? `<button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4DupLastBtn">${UI_ICONS.copy}<span>Duplica ultima</span></button>` : ''}
               ${S.editIdScheda ? '<button type="button" class="btn btn-secondary btn-sm" id="f4CancelEdit">Annulla</button>' : ''}
             </div>
@@ -662,6 +794,17 @@
         </div>
       `;
 
+      const btnClrDr = U.$('f4ClearDraftBtn');
+      if (btnClrDr) btnClrDr.addEventListener('click', () => {
+        clearSedutaDraft();
+        S.fasiSel = { attivazione: [], analitica: [], situazionale: [], partita: [] };
+        S.noteSeduta = '';
+        S.assentiIds = new Set();
+        S.assentiMotivi = {};
+        U.toast('Bozza offline cancellata.');
+        drawBody();
+      });
+
       // Duplica ultima seduta (1 clic)
       const btnDup = U.$('f4DupLastBtn');
       if (btnDup) btnDup.addEventListener('click', async () => {
@@ -739,6 +882,7 @@
 
       body.querySelectorAll('[data-f4-int]').forEach((b) => b.addEventListener('click', () => {
         S.intensita = b.dataset.f4Int;
+        saveSedutaDraft();
         drawBody();
       }));
 
@@ -772,10 +916,11 @@
         const arr = S.fasiSel[k];
         const idx = arr.indexOf(n);
         if (idx >= 0) arr.splice(idx, 1); else arr.push(n);
+        saveSedutaDraft();
         drawBody();
       }));
 
-      U.$('f4NoteSed').addEventListener('input', (e) => { S.noteSeduta = e.target.value; });
+      U.$('f4NoteSed').addEventListener('input', (e) => { S.noteSeduta = e.target.value; saveSedutaDraft(); });
 
       U.$('f4SaveSedBtn').addEventListener('click', async () => {
         if (!S.catsSel.length) { U.toast('Seleziona almeno una categoria.'); return; }
@@ -806,6 +951,7 @@
           S.noteSeduta = '';
           S.assentiIds = new Set();
           S.assentiMotivi = {};
+          clearSedutaDraft();
           S.convDataObj = null;
           await loadStats();
           S.tab = 'stats';
@@ -994,6 +1140,7 @@
           </div>
           <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm f4-btn-ic" id="f4BtnWaConv" style="background:#25D366;border-color:#25D366;color:#fff;">${UI_ICONS.whatsapp}<span>Lista Convocati WhatsApp</span></button>
+            <button type="button" class="btn btn-primary btn-sm f4-btn-ic" id="f4BtnDistintaPdf">${UI_ICONS.pdf}<span>Distinta Gara PDF</span></button>
             <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4BtnMailConv">${UI_ICONS.mail}<span>Invia Report Email</span></button>
           </div>
         </div>
@@ -1125,6 +1272,52 @@
           if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) window.location.href = url;
           else window.open(url, '_blank', 'noopener');
           m.close();
+        });
+      });
+
+      U.$('f4BtnDistintaPdf').addEventListener('click', () => {
+        const ids = Array.from(S.convSelezionati);
+        if (!ids.length) { U.toast('Seleziona almeno un giocatore convocato.'); return; }
+        const bodyHtml = `
+          <div class="grid cols-2">
+            <div><label class="label-sm">Avversario</label><input class="input input-sm" id="distAvv" placeholder="es. Pedavena Calcio"></div>
+            <div><label class="label-sm">Luogo</label><select class="select select-sm" id="distLuogo"><option value="CASA">In Casa</option><option value="TRASFERTA">Fuori Casa</option></select></div>
+            <div><label class="label-sm">Ora gara</label><input class="input input-sm" id="distOra" value="15:00"></div>
+            <div><label class="label-sm">Campo</label><input class="input input-sm" id="distCampo" value="Stadio Rasai — Seren del Grappa"></div>
+            <div style="grid-column:1/-1;"><label class="label-sm">Dirigente Accompagnatore</label><input class="input input-sm" id="distDir" placeholder="Nome e Cognome dirigente"></div>
+          </div>`;
+        const m = U.openModal({
+          title: 'Genera Distinta Gara PDF',
+          subtitle: `${ids.length} atleti convocati · ${S.convCat}`,
+          bodyHtml,
+          footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="distGoBtn">Genera PDF</button>'
+        });
+        if (!m) return;
+        U.$('distGoBtn').addEventListener('click', async () => {
+          const btn = U.$('distGoBtn');
+          btn.disabled = true; btn.textContent = 'Generazione PDF...';
+          const r = await window.AS_API.callApi('campo4.generaDistintaPdf', {
+            categoria: S.convCat,
+            dataEvento: S.convData,
+            avversario: U.$('distAvv').value.trim(),
+            luogo: U.$('distLuogo').value,
+            oraGara: U.$('distOra').value.trim(),
+            campo: U.$('distCampo').value.trim(),
+            dirigente: U.$('distDir').value.trim(),
+            atletiIds: ids
+          });
+          btn.disabled = false; btn.textContent = 'Genera PDF';
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok && r.data) {
+            m.close();
+            if (r.data.htmlPreview) {
+              const w = window.open('', '_blank');
+              if (w) { w.document.write(r.data.htmlPreview); w.document.close(); setTimeout(() => w.print(), 350); }
+              else if (r.data.linkDrive) window.open(r.data.linkDrive, '_blank', 'noopener');
+            } else if (r.data.linkDrive) {
+              window.open(r.data.linkDrive, '_blank', 'noopener');
+            }
+          }
         });
       });
 
@@ -1560,6 +1753,369 @@
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { await loadCampo(); drawBody(); }
       }));
+    }
+
+
+    // =========================================================================
+    // TAB 5: PARTITE — RISULTATI TEMPI/GOL, MINUTAGGIO, IMPEGNO & GRAFICI
+    // =========================================================================
+    function renderTabPartite(body) {
+      const pData = S.partiteData || { partite: [], statsStagione: { giocate: 0, vinte: 0, pareggiate: 0, perse: 0, golFatti: 0, golSubiti: 0, giocatori: [] } };
+      const catsList = init.tutteCategorie && init.tutteCategorie.length ? init.tutteCategorie : init.mieCategorie;
+      const numTempi = S.partCat === 'PRIMA SQUADRA' ? 2 : 4;
+      while (S.partTempi.length < numTempi) S.partTempi.push({ nostri: 0, avversario: 0 });
+
+      const totNostri = S.partTempi.slice(0, numTempi).reduce((s, t) => s + (Number(t.nostri) || 0), 0);
+      const totAvv = S.partTempi.slice(0, numTempi).reduce((s, t) => s + (Number(t.avversario) || 0), 0);
+      let tvN = 0, tvA = 0;
+      S.partTempi.slice(0, numTempi).forEach((t) => {
+        const gn = Number(t.nostri) || 0, ga = Number(t.avversario) || 0;
+        if (gn > ga) tvN++; else if (ga > gn) tvA++; else { tvN++; tvA++; }
+      });
+
+      const isCasa = S.partLuogo !== 'TRASFERTA';
+      const leftTeam = isCasa ? 'ASD ARTEN SEREN' : (S.partAvversario || 'AVVERSARIO');
+      const rightTeam = isCasa ? (S.partAvversario || 'AVVERSARIO') : 'ASD ARTEN SEREN';
+      const leftScore = isCasa ? totNostri : totAvv;
+      const rightScore = isCasa ? totAvv : totNostri;
+      const leftTempi = isCasa ? tvN : tvA;
+      const rightTempi = isCasa ? tvA : tvN;
+
+      body.innerHTML = `
+        <div class="subtabs">
+          <button type="button" class="subtab ${S.partSubTab === 'nuova' ? 'active' : ''}" data-psub="nuova">${S.partEditId ? 'Modifica Partita' : '+ Nuova Partita'}</button>
+          <button type="button" class="subtab ${S.partSubTab === 'storico' ? 'active' : ''}" data-psub="storico">Partite (${pData.partite.length})</button>
+          <button type="button" class="subtab ${S.partSubTab === 'stagione' ? 'active' : ''}" data-psub="stagione">Grafici Stagione</button>
+        </div>
+
+        ${S.partSubTab === 'nuova' ? `
+          <div class="card card-accent mt-8">
+            <div class="f4-sb-card">
+              <div class="f4-sb-row">
+                <div class="f4-sb-team ${isCasa ? 'us' : ''}">${U.esc(leftTeam)}</div>
+                <div class="f4-sb-score">${leftScore} – ${rightScore}</div>
+                <div class="f4-sb-team ${!isCasa ? 'us' : ''}">${U.esc(rightTeam)}</div>
+              </div>
+              <div class="f4-sb-sub">
+                ${U.esc(S.partCat)} · ${U.fmtDataIta(S.partData)} · ${isCasa ? 'IN CASA' : 'FUORI CASA'}
+                ${numTempi === 4 ? ` · Tempi: <strong>${leftTempi} – ${rightTempi}</strong>` : ' (2 Tempi)'}
+              </div>
+            </div>
+
+            <div class="grid cols-2 mt-12">
+              <div>
+                <label class="label-sm">Categoria</label>
+                <select class="select select-sm" id="pCatSel">
+                  ${catsList.map((c) => `<option value="${U.esc(c)}" ${S.partCat === c ? 'selected' : ''}>${U.esc(c)}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="label-sm">Giorno partita</label>
+                <input type="date" class="input input-sm" id="pDataInp" value="${U.esc(S.partData)}">
+              </div>
+            </div>
+
+            <div class="mt-8">
+              <label class="label-sm">Squadra avversaria *</label>
+              <input class="input input-sm" id="pAvvInp" value="${U.esc(S.partAvversario)}" placeholder="es. Pedavena, Feltrese, Lentiai..." style="text-transform:uppercase;">
+            </div>
+
+            <div class="f4-campo-toggle mt-8">
+              <button type="button" class="f4-campo-opt ${isCasa ? 'active' : ''}" data-pluogo="CASA">In Casa (Arten Seren 1ª)</button>
+              <button type="button" class="f4-campo-opt ${!isCasa ? 'active' : ''}" data-pluogo="TRASFERTA">Fuori Casa (Arten Seren 2ª)</button>
+            </div>
+
+            <div class="mt-12">
+              <label class="label-sm">Risultato per singolo tempo (${numTempi} tempi)</label>
+              <div class="f4-tempi-grid">
+                ${Array.from({ length: numTempi }, (_, i) => {
+                  const t = S.partTempi[i] || { nostri: 0, avversario: 0 };
+                  return `
+                    <div class="f4-tempo-box">
+                      <div style="font-size:11px;font-weight:800;color:#FFA347;">${i + 1}° TEMPO</div>
+                      <div class="f4-tempo-inputs">
+                        ${isCasa ? `
+                          <input type="number" min="0" max="30" data-t-idx="${i}" data-t-side="nostri" value="${t.nostri}" title="Gol Arten Seren">
+                          <span style="font-weight:900;color:#9BA1A6;">–</span>
+                          <input type="number" min="0" max="30" data-t-idx="${i}" data-t-side="avversario" value="${t.avversario}" title="Gol Avversario">
+                        ` : `
+                          <input type="number" min="0" max="30" data-t-idx="${i}" data-t-side="avversario" value="${t.avversario}" title="Gol Avversario">
+                          <span style="font-weight:900;color:#9BA1A6;">–</span>
+                          <input type="number" min="0" max="30" data-t-idx="${i}" data-t-side="nostri" value="${t.nostri}" title="Gol Arten Seren">
+                        `}
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+
+          <div class="card mt-12">
+            <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:6px;">
+              <h3 class="card-title" style="margin:0;">Convocati, Minutaggio (${numTempi} tempi) &amp; Impegno</h3>
+              <span class="muted" style="font-size:11px;">FQ = Fuori Quota</span>
+            </div>
+            <div class="mt-8">
+              ${S.partPool.length === 0 ? '<div class="muted" style="font-size:12.5px;">Nessun atleta convocabile per questa categoria.</div>' : S.partPool.map((g) => {
+                const st = S.partConvMap[g.idAtleta] || { sel: false, minutiTempi: Array(numTempi).fill(0), impegno: 'NORMALE' };
+                const totM = (st.minutiTempi || []).slice(0, numTempi).reduce((s, v) => s + (Number(v) || 0), 0);
+                return `
+                  <div class="f4-p-row ${st.sel ? 'sel' : ''}">
+                    <div class="flex between" style="align-items:center;gap:8px;cursor:pointer;" data-p-toggle="${U.esc(g.idAtleta)}">
+                      <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                        ${st.sel ? UI_ICONS.checkOn : UI_ICONS.checkOff}
+                        <div style="min-width:0;">
+                          <strong>${U.esc(g.nomeCompleto)}</strong>
+                          ${g.isFuoriQuota ? ' <span class="f4-fq-tag">FQ</span>' : ''}
+                        </div>
+                      </div>
+                      <span class="badge ${st.sel ? 'badge-orange' : 'badge-muted'}">${st.sel ? (totM + ' min') : 'NON CONV.'}</span>
+                    </div>
+                    ${st.sel ? `
+                    <div class="f4-p-mins">
+                      ${Array.from({ length: numTempi }, (_, i) => `
+                        <label style="display:inline-flex;flex-direction:column;align-items:center;font-size:9.5px;color:#9BA1A6;font-weight:700;">
+                          <span>${i + 1}°T</span>
+                          <input type="number" min="0" max="60" class="f4-p-min-inp" data-pm-id="${U.esc(g.idAtleta)}" data-pm-t="${i}" value="${(st.minutiTempi && st.minutiTempi[i]) || 0}">
+                        </label>
+                      `).join('')}
+                      <div class="f4-imp-grp" style="margin-left:auto;">
+                        <button type="button" class="f4-imp-btn ${st.impegno === 'TOP' ? 'active' : ''}" data-imp-id="${U.esc(g.idAtleta)}" data-imp="TOP">TOP +</button>
+                        <button type="button" class="f4-imp-btn ${st.impegno === 'NORMALE' ? 'active' : ''}" data-imp-id="${U.esc(g.idAtleta)}" data-imp="NORMALE">OK</button>
+                        <button type="button" class="f4-imp-btn ${st.impegno === 'BASSO' ? 'active' : ''}" data-imp-id="${U.esc(g.idAtleta)}" data-imp="BASSO">MENO −</button>
+                      </div>
+                    </div>` : ''}
+                  </div>`;
+              }).join('')}
+            </div>
+
+            <div class="mt-12">
+              <label class="label-sm">Note partita (marcatori, indicazioni tecniche...)</label>
+              <input class="input input-sm" id="pNoteInp" value="${U.esc(S.partNote)}" placeholder="es. Ottimo approccio, da migliorare ripartenze...">
+            </div>
+
+            <div class="flex gap-8 mt-12">
+              <button type="button" class="btn btn-primary" style="flex:1;" id="pSaveBtn">${S.partEditId ? 'Aggiorna Partita' : 'Salva Partita & Statistiche'}</button>
+              ${S.partEditId ? '<button type="button" class="btn btn-secondary" id="pCancelEditBtn">Annulla</button>' : ''}
+            </div>
+          </div>
+        ` : S.partSubTab === 'storico' ? `
+          <div class="card mt-8">
+            <h3 class="card-title">Storico Partite (${pData.partite.length})</h3>
+            ${pData.partite.length === 0 ? '<div class="muted">Nessuna partita registrata.</div>' : pData.partite.map((p) => {
+              const casa = p.luogo !== 'TRASFERTA';
+              const lT = casa ? 'ARTEN SEREN' : p.avversario;
+              const rT = casa ? p.avversario : 'ARTEN SEREN';
+              const lG = casa ? p.golNostriTot : p.golAvvTot;
+              const rG = casa ? p.golAvvTot : p.golNostriTot;
+              const lTm = casa ? p.tempiVintiNostri : p.tempiVintiAvv;
+              const rTm = casa ? p.tempiVintiAvv : p.tempiVintiNostri;
+              const isOpen = S.partDetailId === p.idPartita;
+              const maxMinP = Math.max(1, ...(p.convocati || []).map((c) => Number(c.minutiTotali) || 0));
+              return `
+                <div class="row-item mt-8" style="display:block;">
+                  <div class="flex between" style="align-items:center;gap:8px;flex-wrap:wrap;">
+                    <div>
+                      <span class="badge badge-orange">${U.fmtDataIta(p.data)}</span>
+                      <span class="badge badge-muted" style="margin-left:4px;">${U.esc(p.categoria)}</span>
+                      <div style="font-weight:900;font-size:13.5px;margin-top:4px;">
+                        ${U.esc(lT)} <span style="color:#FF8A2B;">${lG} – ${rG}</span> ${U.esc(rT)}
+                        ${p.numTempi === 4 ? `<span class="muted" style="font-size:11.5px;margin-left:6px;">(Tempi ${lTm}–${rTm})</span>` : ''}
+                      </div>
+                    </div>
+                    <div class="flex gap-8">
+                      <button type="button" class="btn btn-secondary btn-sm" data-p-det="${U.esc(p.idPartita)}">${isOpen ? 'Chiudi grafici' : 'Grafici'}</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-p-edit="${U.esc(p.idPartita)}">Modifica</button>
+                      <button type="button" class="btn btn-danger btn-sm" data-p-del="${U.esc(p.idPartita)}">✕</button>
+                    </div>
+                  </div>
+                  ${isOpen ? `
+                  <div style="margin-top:10px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+                    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+                      ${(p.tempiPunteggi || []).map((t) => `<span class="badge badge-muted">${t.tempo}°T: ${casa ? t.nostri + '-' + t.avversario : t.avversario + '-' + t.nostri}</span>`).join('')}
+                    </div>
+                    <div style="font-size:11px;font-weight:800;color:#9BA1A6;margin-bottom:6px;">MINUTAGGIO &amp; IMPEGNO (Verde = TOP · Grigio = OK · Rosso = Meno)</div>
+                    ${(p.convocati || []).slice().sort((a, b) => (b.minutiTotali || 0) - (a.minutiTotali || 0)).map((c) => {
+                      const pct = Math.round(((c.minutiTotali || 0) / maxMinP) * 100);
+                      const col = c.impegno === 'TOP' ? '#22C55E' : (c.impegno === 'BASSO' ? '#EF4444' : '#FF8A2B');
+                      return `
+                        <div class="f4-hbar-row">
+                          <span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;">${U.esc(c.nomeCompleto)}</span>
+                          <div class="f4-hbar-track"><div class="f4-hbar-fill" style="width:${pct}%;background:${col};"></div></div>
+                          <strong class="mono">${c.minutiTotali || 0}'</strong>
+                        </div>`;
+                    }).join('')}
+                    ${p.note ? `<div class="muted mt-8" style="font-size:11.5px;">Note: "${U.esc(p.note)}"</div>` : ''}
+                  </div>` : ''}
+                </div>`;
+            }).join('')}
+          </div>
+        ` : `
+          <div class="grid kpi-grid mt-8">
+            <div class="kpi"><div class="kpi-label">Partite</div><div class="kpi-val">${pData.statsStagione.giocate}</div></div>
+            <div class="kpi"><div class="kpi-label">V / P / S</div><div class="kpi-val" style="font-size:17px;"><span style="color:var(--ok);">${pData.statsStagione.vinte}</span> / ${pData.statsStagione.pareggiate} / <span style="color:var(--err);">${pData.statsStagione.perse}</span></div></div>
+            <div class="kpi"><div class="kpi-label">Gol Fatti</div><div class="kpi-val orange">${pData.statsStagione.golFatti}</div></div>
+            <div class="kpi"><div class="kpi-label">Gol Subiti</div><div class="kpi-val">${pData.statsStagione.golSubiti}</div></div>
+          </div>
+
+          <div class="card mt-12">
+            <h3 class="card-title">Minutaggio Totale Stagione &amp; Impegno</h3>
+            ${(pData.statsStagione.giocatori || []).length === 0 ? '<div class="muted">Salva almeno una partita per vedere i grafici stagionali.</div>' : (() => {
+              const maxStag = Math.max(1, ...pData.statsStagione.giocatori.map((g) => g.minutiTotali));
+              return pData.statsStagione.giocatori.map((g) => {
+                const pct = Math.round((g.minutiTotali / maxStag) * 100);
+                return `
+                  <div class="f4-hbar-row">
+                    <div style="min-width:0;">
+                      <div style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:800;">${U.esc(g.nome)}</div>
+                      <div class="muted" style="font-size:9.5px;">${g.partite} gare · med ${g.mediaMinuti}' · <span style="color:#4ADE80;">+${g.topCount}</span>/<span style="color:#F87171;">−${g.bassoCount}</span></div>
+                    </div>
+                    <div class="f4-hbar-track"><div class="f4-hbar-fill" style="width:${pct}%;background:#FF6A00;"></div></div>
+                    <strong class="mono">${g.minutiTotali}'</strong>
+                  </div>`;
+              }).join('');
+            })()}
+          </div>
+        `}
+      `;
+
+      // Events subtabs
+      body.querySelectorAll('[data-psub]').forEach((b) => b.addEventListener('click', () => {
+        S.partSubTab = b.dataset.psub;
+        drawBody();
+      }));
+
+      if (S.partSubTab === 'nuova') {
+        U.$('pCatSel').addEventListener('change', async (e) => {
+          S.partCat = e.target.value;
+          await loadPartitaPool(false);
+          drawBody();
+        });
+        U.$('pDataInp').addEventListener('change', async (e) => {
+          S.partData = e.target.value || oggi;
+          await loadPartitaPool(false);
+          drawBody();
+        });
+        U.$('pAvvInp').addEventListener('input', (e) => {
+          S.partAvversario = e.target.value.toUpperCase();
+        });
+        body.querySelectorAll('[data-pluogo]').forEach((b) => b.addEventListener('click', () => {
+          S.partLuogo = b.dataset.pluogo;
+          drawBody();
+        }));
+        body.querySelectorAll('[data-t-idx]').forEach((inp) => inp.addEventListener('change', () => {
+          const i = parseInt(inp.dataset.tIdx, 10);
+          const side = inp.dataset.tSide;
+          if (!S.partTempi[i]) S.partTempi[i] = { nostri: 0, avversario: 0 };
+          S.partTempi[i][side] = Math.max(0, parseInt(inp.value, 10) || 0);
+          drawBody();
+        }));
+        body.querySelectorAll('[data-p-toggle]').forEach((el) => el.addEventListener('click', () => {
+          const id = el.dataset.pToggle;
+          if (!S.partConvMap[id]) S.partConvMap[id] = { sel: true, minutiTempi: Array(numTempi).fill(0), impegno: 'NORMALE' };
+          else S.partConvMap[id].sel = !S.partConvMap[id].sel;
+          drawBody();
+        }));
+        body.querySelectorAll('[data-pm-id]').forEach((inp) => inp.addEventListener('change', () => {
+          const id = inp.dataset.pmId;
+          const ti = parseInt(inp.dataset.pmT, 10);
+          if (!S.partConvMap[id]) return;
+          if (!Array.isArray(S.partConvMap[id].minutiTempi)) S.partConvMap[id].minutiTempi = Array(numTempi).fill(0);
+          S.partConvMap[id].minutiTempi[ti] = Math.max(0, Math.min(60, parseInt(inp.value, 10) || 0));
+          drawBody();
+        }));
+        body.querySelectorAll('[data-imp-id]').forEach((b) => b.addEventListener('click', () => {
+          const id = b.dataset.impId;
+          if (!S.partConvMap[id]) return;
+          S.partConvMap[id].impegno = b.dataset.imp;
+          drawBody();
+        }));
+        U.$('pNoteInp').addEventListener('input', (e) => { S.partNote = e.target.value; });
+
+        const btnCanP = U.$('pCancelEditBtn');
+        if (btnCanP) btnCanP.addEventListener('click', () => {
+          S.partEditId = '';
+          S.partAvversario = '';
+          S.partNote = '';
+          S.partTempi = [{ nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }];
+          drawBody();
+        });
+
+        U.$('pSaveBtn').addEventListener('click', async () => {
+          if (!S.partAvversario.trim()) { U.toast('Inserisci il nome della squadra avversaria.'); return; }
+          const convList = S.partPool
+            .filter((g) => S.partConvMap[g.idAtleta] && S.partConvMap[g.idAtleta].sel)
+            .map((g) => {
+              const st = S.partConvMap[g.idAtleta];
+              return {
+                idAtleta: g.idAtleta,
+                nomeCompleto: g.nomeCompleto,
+                isFuoriQuota: Boolean(g.isFuoriQuota),
+                minutiTempi: (st.minutiTempi || []).slice(0, numTempi),
+                impegno: st.impegno || 'NORMALE'
+              };
+            });
+          const btn = U.$('pSaveBtn');
+          btn.disabled = true; btn.textContent = 'Salvataggio...';
+          const r = await window.AS_API.callApi('campo4.salvaPartita', {
+            idPartita: S.partEditId,
+            categoria: S.partCat,
+            data: S.partData,
+            avversario: S.partAvversario.trim(),
+            luogo: S.partLuogo,
+            tempiPunteggi: S.partTempi.slice(0, numTempi),
+            convocati: convList,
+            note: S.partNote
+          });
+          btn.disabled = false;
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) {
+            S.partEditId = '';
+            S.partAvversario = '';
+            S.partNote = '';
+            S.partTempi = [{ nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }];
+            await loadPartite();
+            S.partSubTab = 'storico';
+            drawBody();
+          }
+        });
+      }
+
+      if (S.partSubTab === 'storico') {
+        body.querySelectorAll('[data-p-det]').forEach((b) => b.addEventListener('click', () => {
+          S.partDetailId = S.partDetailId === b.dataset.pDet ? '' : b.dataset.pDet;
+          drawBody();
+        }));
+        body.querySelectorAll('[data-p-edit]').forEach((b) => b.addEventListener('click', async () => {
+          const p = pData.partite.find((x) => x.idPartita === b.dataset.pEdit);
+          if (!p) return;
+          S.partEditId = p.idPartita;
+          S.partCat = p.categoria;
+          S.partData = p.data;
+          S.partAvversario = p.avversario;
+          S.partLuogo = p.luogo;
+          S.partNote = p.note || '';
+          S.partTempi = (p.tempiPunteggi || []).map((t) => ({ nostri: t.nostri || 0, avversario: t.avversario || 0 }));
+          await loadPartitaPool(false);
+          // Applica convocati salvati
+          Object.keys(S.partConvMap).forEach((k) => { S.partConvMap[k].sel = false; });
+          (p.convocati || []).forEach((c) => {
+            S.partConvMap[c.idAtleta] = {
+              sel: true,
+              minutiTempi: Array.isArray(c.minutiTempi) ? c.minutiTempi.slice() : [],
+              impegno: c.impegno || 'NORMALE'
+            };
+          });
+          S.partSubTab = 'nuova';
+          drawBody();
+        }));
+        body.querySelectorAll('[data-p-del]').forEach((b) => b.addEventListener('click', async () => {
+          if (!confirm('Eliminare questa partita?')) return;
+          const r = await window.AS_API.callApi('campo4.eliminaPartita', { idPartita: b.dataset.pDel });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) { await loadPartite(); drawBody(); }
+        }));
+      }
     }
 
     await loadAppello(false);

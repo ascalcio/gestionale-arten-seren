@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.0.0 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.0.1 — Stadium Night Pro Edition)
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -478,6 +478,7 @@
       partNote: '',
       partTempi: [{ nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }],
       partPool: [],
+      partNonDisp: [],
       partConvMap: {}, // idAtleta -> { sel, minutiTempi:[], impegno:'NORMALE' }
       partiteData: null,
       partDetailId: '',
@@ -589,6 +590,7 @@
       if (r.ok && r.data) {
         const pool = (r.data.rosaDisponibili || []).concat(r.data.fuoriQuotaDisponibili || []);
         S.partPool = pool;
+        S.partNonDisp = r.data.nonDisponibili || [];
         if (!preserveConv) {
           const numT = S.partCat === 'PRIMA SQUADRA' ? 2 : 4;
           const defMin = S.partCat === 'PRIMA SQUADRA' ? 45 : 15;
@@ -1888,6 +1890,20 @@
                   </div>`;
               }).join('')}
             </div>
+
+            ${S.partNonDisp && S.partNonDisp.length ? `
+            <div class="mt-12" style="padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+              <h4 class="card-title" style="color:var(--err);font-size:13px;margin-bottom:8px;">Non Convocabili (${S.partNonDisp.length})</h4>
+              ${S.partNonDisp.map((g) => `
+                <div class="f4-conv-card" style="border-color:rgba(239,68,68,0.35);background:rgba(239,68,68,0.08);">
+                  <div style="min-width:0;">
+                    <strong style="color:#FCA5A5;">${U.esc(g.nomeCompleto)}</strong>
+                    ${g.tipoAtleta && g.tipoAtleta !== 'Rosa' ? ` <span class="badge badge-muted" style="font-size:9.5px;">${U.esc(g.tipoAtleta)}</span>` : ''}
+                    <div style="font-size:11.5px;color:#F87171;">${U.esc(g.motivoNonDisponibile || 'Non disponibile')}</div>
+                  </div>
+                  <span class="badge badge-err">STOP</span>
+                </div>`).join('')}
+            </div>` : ''}
 
             <div class="mt-12">
               <label class="label-sm">Note partita (marcatori, indicazioni tecniche...)</label>

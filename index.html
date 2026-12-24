@@ -2,8 +2,7 @@
 <html lang="it">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0B0C0E">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -13,7 +12,7 @@
   <link rel="manifest" href="./manifest.json">
   <link rel="apple-touch-icon" href="./icons/icon-192.png">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
-  <link rel="stylesheet" href="./css/theme.css?v=2.4.1">
+  <link rel="stylesheet" href="./css/theme.css?v=2.4.0">
 </head>
 <body>
   <div id="statusBanner" class="status-banner hidden"></div>
@@ -79,6 +78,9 @@
           <div class="topbar-meta" id="topbarMeta">Stagione 2026/2027</div>
         </div>
         <div class="flex gap-8" style="align-items:center;">
+          <button type="button" id="globalSearchBtn" class="btn btn-secondary btn-sm" title="Cerca atleta" aria-label="Cerca atleta" style="padding:6px 9px;display:inline-flex;align-items:center;gap:5px;">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          </button>
           <span class="badge badge-orange" id="topbarRoleBadge">DIREZIONE</span>
         </div>
       </header>
@@ -93,15 +95,15 @@
   <div id="drawerRoot" class="hidden"></div>
   <div id="toast" class="toast hidden"></div>
 
-  <script src="./js/config.js?v=2.4.1"></script>
-  <script src="./js/api.js?v=2.4.1"></script>
-  <script src="./js/utils.js?v=2.4.1"></script>
-  <script src="./js/fase2.js?v=3.5.1"></script>
-  <script src="./js/fase3.js?v=3.5.1"></script>
-  <script src="./js/fase4.js?v=4.4.2"></script>
-  <script src="./js/app.js?v=2.4.1"></script>
-  <script src="./js/dashboardPro.js?v=2.9.1"></script>
-  <script src="./js/stadiumNightUI.js?v=3.2.0"></script>
-
+  <script src="./js/config.js?v=5.0.0"></script>
+  <script src="./js/api.js?v=5.0.0"></script>
+  <script src="./js/utils.js?v=5.0.0"></script>
+  <script src="./js/fase2.js?v=5.0.0"></script>
+  <script src="./js/fase3.js?v=5.0.0"></script>
+  <script src="./js/fase4.js?v=5.0.0"></script>
+  <script src="./js/fase5.js?v=5.0.0"></script>
+  <script src="./js/app.js?v=5.0.0"></script>
+  <script src="./js/dashboardPro.js?v=5.0.0"></script>
+  <script src="./js/stadiumNightUI.js?v=5.0.0"></script>
 </body>
 </html>

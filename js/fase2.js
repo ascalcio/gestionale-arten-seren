@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v2.1.2-fase2)
+ * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.1.0-fase2)
  * ASD Arten Seren Calcio: Anagrafiche, Iscrizioni, Visite Mediche, Famiglie & Documenti Drive privati.
  * Aggiornamento v2.1.2:
  *  - Cittadinanza e Nazione di nascita (con supporto estero EE).
@@ -231,6 +231,48 @@
         border-color: #EF4444 !important;
         color: #FCA5A5 !important;
       }
+      .as-fgrid {
+        display: grid; grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)); gap: 7px;
+      }
+      .as-fpill {
+        display: flex; align-items: center; gap: 8px;
+        padding: 8px 11px; border-radius: 10px;
+        border: 1px solid rgba(255,255,255,0.08);
+        background: linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.015) 100%);
+        color: #9BA1A6; font-size: 11px; font-weight: 800; letter-spacing: 0.4px;
+        text-transform: uppercase; cursor: pointer; text-align: left; transition: all .16s ease;
+        min-width: 0;
+      }
+      .as-fpill:hover { border-color: rgba(255, 106, 0, 0.35); color: #E5E7EB; }
+      .as-fpill span:last-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .as-fdot {
+        width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0;
+        background: rgba(255,255,255,0.18); transition: all .16s ease;
+      }
+      .as-fpill.active {
+        background: linear-gradient(135deg, rgba(255, 106, 0, 0.22) 0%, rgba(255, 106, 0, 0.07) 100%);
+        color: #FFFFFF; border-color: rgba(255, 106, 0, 0.65);
+        box-shadow: 0 0 14px rgba(255, 106, 0, 0.20), inset 2.5px 0 0 #FF6A00;
+      }
+      .as-fpill.active .as-fdot { background: #FF6A00; box-shadow: 0 0 8px #FF6A00, 0 0 3px #FFA347; }
+      .as-fpill.active.vis-ok {
+        background: linear-gradient(135deg, rgba(34, 197, 94, 0.20) 0%, rgba(34, 197, 94, 0.06) 100%);
+        border-color: rgba(34, 197, 94, 0.65);
+        box-shadow: 0 0 14px rgba(34, 197, 94, 0.18), inset 2.5px 0 0 #22C55E;
+      }
+      .as-fpill.active.vis-ok .as-fdot { background: #22C55E; box-shadow: 0 0 8px #22C55E; }
+      .as-fpill.active.vis-warn {
+        background: linear-gradient(135deg, rgba(245, 158, 11, 0.22) 0%, rgba(245, 158, 11, 0.07) 100%);
+        border-color: rgba(245, 158, 11, 0.65);
+        box-shadow: 0 0 14px rgba(245, 158, 11, 0.18), inset 2.5px 0 0 #F59E0B;
+      }
+      .as-fpill.active.vis-warn .as-fdot { background: #F59E0B; box-shadow: 0 0 8px #F59E0B; }
+      .as-fpill.active.vis-err {
+        background: linear-gradient(135deg, rgba(239, 68, 68, 0.22) 0%, rgba(239, 68, 68, 0.07) 100%);
+        border-color: rgba(239, 68, 68, 0.65);
+        box-shadow: 0 0 14px rgba(239, 68, 68, 0.18), inset 2.5px 0 0 #EF4444;
+      }
+      .as-fpill.active.vis-err .as-fdot { background: #EF4444; box-shadow: 0 0 8px #EF4444; }
     `;
     document.head.appendChild(st);
   }
@@ -512,12 +554,18 @@
               ${!hideEco ? `<option value="RESIDUO" ${filterState.sortBy === 'RESIDUO' ? 'selected' : ''}>Ordina: Residuo €</option>` : ''}
             </select>
           </div>
-          <div class="chip-row mt-8">
-            ${cats.map((c) => `<button type="button" class="chip ${filterState.cat === c ? 'active' : ''}" data-f-cat="${U.esc(c)}">${U.esc(c)}</button>`).join('')}
+          <div class="mt-8">
+            <div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Filtra categoria</div>
+            <div class="as-fgrid">
+              ${cats.map((c) => `<button type="button" class="as-fpill ${filterState.cat === c ? 'active' : ''}" data-f-cat="${U.esc(c)}"><span class="as-fdot"></span><span>${U.esc(c)}</span></button>`).join('')}
+            </div>
           </div>
-          <div class="chip-row mt-8">
-            ${[['TUTTE','Tutte visite'],['VALIDA','Valide'],['IN_SCADENZA','In scadenza'],['SCADUTA','Scadute'],['MANCANTE','Mancanti']]
-              .map(([k, lbl]) => `<button type="button" class="chip ${filterState.vis === k ? 'active' : ''}" data-f-vis="${k}">${lbl}</button>`).join('')}
+          <div class="mt-8">
+            <div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Stato visita medica</div>
+            <div class="as-fgrid">
+              ${[['TUTTE','Tutte visite',''],['VALIDA','Valide','vis-ok'],['IN_SCADENZA','In scadenza','vis-warn'],['SCADUTA','Scadute','vis-err'],['MANCANTE','Mancanti','vis-err']]
+                .map(([k, lbl, vcls]) => `<button type="button" class="as-fpill ${vcls} ${filterState.vis === k ? 'active' : ''}" data-f-vis="${k}"><span class="as-fdot"></span><span>${lbl}</span></button>`).join('')}
+            </div>
           </div>
         </div>
 
@@ -561,7 +609,7 @@
       provenienza: 'NUOVO ISCRITTO', enteTesseramento: 'FIGC/LND', matricolaFigc: '', numeroTessera: '',
       categoria: (ctx.categorie[0] || {}).categoria || 'PULCINI',
       statoTesseramento: 'DA_TESSERARE', telefono: '', email: '', tipoQuota: 'PRIMA_ISCRIZIONE',
-      borsaSolidaleAttiva: false, note: '', genitoriContatti: [], scadenzaVisita: '', tipoVisita: 'NON AGONISTICA'
+      borsaSolidaleAttiva: false, scontoFratelliManuale: false, scontoFratelliPerc: 50, scontoNote: '', note: '', genitoriContatti: [], scadenzaVisita: '', tipoVisita: 'NON AGONISTICA'
     };
     const g0 = (a.genitoriContatti || [])[0] || {
       idGenitore: '', cognome: '', nome: '', codiceFiscale: '', telefono: '', email: '',
@@ -654,6 +702,7 @@
               <select class="select select-sm" id="fTipoQuota">
                 <option value="PRIMA_ISCRIZIONE" ${a.tipoQuota === 'PRIMA_ISCRIZIONE' ? 'selected' : ''}>Prima Iscrizione (no sconto fratelli)</option>
                 <option value="STANDARD" ${a.tipoQuota === 'STANDARD' ? 'selected' : ''}>Quota Standard</option>
+                <option value="META_STAGIONE" ${a.tipoQuota === 'META_STAGIONE' ? 'selected' : ''}>Metà Stagione</option>
                 <option value="GRATUITA" ${a.tipoQuota === 'GRATUITA' ? 'selected' : ''}>Gratuita</option>
               </select>
             </div>
@@ -684,6 +733,28 @@
             </div>
           </div>
           <div id="fFqBox" class="alert alert-info mt-8 hidden"></div>
+          <div class="mt-12" style="padding:10px;border:1px solid rgba(255,255,255,0.08);border-radius:10px;background:rgba(255,255,255,0.025);">
+            <label class="toggle-pill" style="width:100%;">
+              <input type="checkbox" id="fScontoManuale" ${a.scontoFratelliManuale ? 'checked' : ''}>
+              <span>Applica sconto manuale (es. arrivo a metà stagione)</span>
+            </label>
+            <div id="boxScontoManuale" class="${a.scontoFratelliManuale ? '' : 'hidden'} mt-8">
+              <div class="grid cols-2">
+                <div>
+                  <label class="label-sm">Percentuale sconto (%)</label>
+                  <input type="number" min="0" max="100" step="1" class="input input-sm" id="fScontoPerc" value="${a.scontoFratelliManuale && a.scontoFratelliPerc !== undefined && a.scontoFratelliPerc !== '' ? Number(a.scontoFratelliPerc) : 50}">
+                  <div class="flex gap-8 mt-4" style="flex-wrap:wrap;">
+                    ${[25, 50, 75, 100].map((p) => `<button type="button" class="btn btn-secondary btn-sm" data-sc-preset="${p}" style="padding:3px 8px;font-size:11px;">${p}%</button>`).join('')}
+                  </div>
+                </div>
+                <div>
+                  <label class="label-sm">Motivo / note sconto</label>
+                  <input class="input input-sm" id="fScontoNote" value="${U.esc(a.scontoNote || '')}" placeholder="es. Arrivo a metà stagione">
+                </div>
+              </div>
+            </div>
+            <div id="fQuotaPreview" class="muted mt-8" style="font-size:12px;"></div>
+          </div>
         </div>
 
         <!-- 3A. CONTATTI ATLETA (SOLO MAGGIORENNE) -->
@@ -766,7 +837,7 @@
 
     const modal = U.openModal({
       title: isEdit ? `Modifica ${a.cognome} ${a.nome}` : 'Nuova Iscrizione Atleta',
-      subtitle: 'PDF Modulo di Iscrizione previsto in Fase 3',
+      subtitle: 'Anagrafica, quota stagionale, sconto manuale e documenti',
       bodyHtml, footerHtml, wide: true
     });
     if (!modal) return;
@@ -789,6 +860,7 @@
       const p = U.$('fProvenienza').value;
       if (p === 'NUOVO ISCRITTO') U.$('fTipoQuota').value = 'PRIMA_ISCRIZIONE';
       else U.$('fTipoQuota').value = 'STANDARD';
+      if (typeof refreshQuotaPreview === 'function') refreshQuotaPreview();
     });
 
     // Stato tesseramento -> mostra/nascondi matricola
@@ -834,6 +906,7 @@
         if (sug.tipoVisita) U.$('fTipoVis').value = sug.tipoVisita;
       }
       refreshAgeAndFq();
+      if (typeof refreshQuotaPreview === 'function') refreshQuotaPreview();
     });
     U.$('fCat').addEventListener('change', refreshAgeAndFq);
     U.$('fSesso').addEventListener('change', refreshAgeAndFq);
@@ -843,6 +916,35 @@
       U.$('fCfHint').style.color = h.ok ? 'var(--ok)' : 'var(--warn)';
     });
     refreshAgeAndFq();
+
+    function refreshQuotaPreview() {
+      const catNome = U.$('fCat').value;
+      const catCfg = (ctx.categorie || []).find((c) => c.categoria === catNome) || {};
+      const tq = U.$('fTipoQuota').value;
+      const qBase = tq === 'GRATUITA' ? 0
+        : tq === 'PRIMA_ISCRIZIONE' ? Number(catCfg.quotaPrimaIscrizione || 0)
+        : tq === 'META_STAGIONE' ? Number(Number(catCfg.quotaMetaStagione || 0) > 0 ? catCfg.quotaMetaStagione : (catCfg.quotaStandard || 0))
+        : Number(catCfg.quotaStandard || 0);
+      const man = U.$('fScontoManuale').checked;
+      U.$('boxScontoManuale').classList.toggle('hidden', !man);
+      const perc = man ? Math.max(0, Math.min(100, parseFloat(String(U.$('fScontoPerc').value || '0').replace(',', '.')) || 0)) : 0;
+      const impSc = man ? Math.round((qBase * perc / 100) * 100) / 100 : 0;
+      const dopoSc = Math.max(0, Math.round((qBase - impSc) * 100) / 100);
+      const dov = U.$('fBorsa').checked ? 0 : dopoSc;
+      U.$('fQuotaPreview').innerHTML =
+        `Stima quota → Base: <strong class="mono">${U.euro(qBase)}</strong>` +
+        (impSc > 0 ? ` · Sconto manuale (-${perc}%): <strong class="mono" style="color:#FFA347;">-${U.euro(impSc)}</strong>` : '') +
+        (U.$('fBorsa').checked ? ' · <strong style="color:#4ADE80;">Borsa Solidale</strong>' : '') +
+        ` → Dovuto: <strong class="mono" style="color:#FFFFFF;">${U.euro(dov)}</strong>`;
+    }
+    ['fCat', 'fTipoQuota', 'fScontoManuale', 'fBorsa'].forEach((id) => U.$(id).addEventListener('change', refreshQuotaPreview));
+    U.$('fScontoPerc').addEventListener('input', refreshQuotaPreview);
+    modal.body.querySelectorAll('[data-sc-preset]').forEach((b) => b.addEventListener('click', () => {
+      U.$('fScontoManuale').checked = true;
+      U.$('fScontoPerc').value = b.dataset.scPreset;
+      refreshQuotaPreview();
+    }));
+    refreshQuotaPreview();
 
     U.$('mCancelBtn').addEventListener('click', modal.close);
     U.$('mSaveBtn').addEventListener('click', async () => {
@@ -923,7 +1025,12 @@
           enteTesseramento: U.$('fEnteTess').value,
           statoTesseramento: statoTess,
           numeroTessera: matVal,
-          borsaSolidaleAttiva: U.$('fBorsa').checked
+          borsaSolidaleAttiva: U.$('fBorsa').checked,
+          scontoFratelliManuale: U.$('fScontoManuale').checked,
+          scontoFratelliPerc: U.$('fScontoManuale').checked
+            ? Math.max(0, Math.min(100, parseFloat(String(U.$('fScontoPerc').value || '0').replace(',', '.')) || 0))
+            : undefined,
+          scontoNote: U.$('fScontoManuale').checked ? U.$('fScontoNote').value.trim() : ''
         },
         visita: scadVis ? { tipoCertificato: U.$('fTipoVis').value, dataScadenza: scadVis } : null
       };
@@ -996,6 +1103,7 @@
         ${!isMister(ctx) && (a.matricolaFigc || a.numeroTessera) ? `<div class="sum-line"><span>Matricola / Tessera</span><span class="mono">${U.esc(a.matricolaFigc || a.numeroTessera)}</span></div>` : ''}
         ${minor ? (genitoriHtml || '<div class="sum-line"><span>Genitori</span><span class="muted">—</span></div>')
                 : `<div class="sum-line"><span>Contatto</span><span>${U.esc(a.telefono || '—')}${a.email ? ' · ' + U.esc(a.email) : ''}</span></div>`}
+        ${!isMister(ctx) && Number(a.scontoFratelliImporto || 0) > 0 ? `<div class="sum-line"><span>Sconto applicato (${a.scontoFratelliManuale ? 'Manuale' : 'Fratelli'} -${U.esc(a.scontoFratelliPerc || 0)}%)</span><span class="mono" style="color:var(--orange);">-${U.euro(a.scontoFratelliImporto)}${a.scontoNote ? ' · ' + U.esc(a.scontoNote) : ''}</span></div>` : ''}
         ${!isMister(ctx) ? `<div class="sum-line"><span>Quota dovuta famiglia</span><strong class="mono">${U.euro(a.importoDovutoFamiglia || 0)}</strong></div>` : ''}
         ${(detail.fratelli && detail.fratelli.length) ? `<div class="alert alert-info mt-8">Fratelli collegati: ${detail.fratelli.map((f) => U.esc(f.nomeCompleto)).join(', ')}</div>` : ''}
       </div>
@@ -1331,15 +1439,16 @@
           <div class="kpi"><div class="kpi-label">Valide</div><div class="kpi-val" style="color:var(--ok);">${conteggi.valide}</div></div>
         </div>
         <div class="card mt-12">
-          <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
-            <div class="chip-row">
-              ${[['TUTTE','Tutte'],['SCADUTA','Scadute'],['IN_SCADENZA','In scadenza'],['MANCANTE','Mancanti'],['VALIDA','Valide']]
-                .map(([k, l]) => `<button type="button" class="chip ${filter.stato === k ? 'active' : ''}" data-vs="${k}">${l}</button>`).join('')}
-            </div>
+          <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;">
+            <span class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;">Filtra stato visita</span>
             <select id="visSortSel" class="as-sort-sel" aria-label="Ordina visite">
               <option value="VISITA" ${filter.sortBy === 'VISITA' ? 'selected' : ''}>Ordina: Scadenza</option>
               <option value="NOME" ${filter.sortBy === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
             </select>
+          </div>
+          <div class="as-fgrid">
+            ${[['TUTTE','Tutte',''],['SCADUTA','Scadute','vis-err'],['IN_SCADENZA','In scadenza','vis-warn'],['MANCANTE','Mancanti','vis-err'],['VALIDA','Valide','vis-ok']]
+              .map(([k, l, vcls]) => `<button type="button" class="as-fpill ${vcls} ${filter.stato === k ? 'active' : ''}" data-vs="${k}"><span class="as-fdot"></span><span>${l}</span></button>`).join('')}
           </div>
         </div>
         <div class="card mt-12" style="padding:10px;">

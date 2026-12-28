@@ -1,5 +1,5 @@
 /**
- * App shell PWA — Fase 1 (ASD Arten Seren Calcio).
+ * App shell PWA — v5.1.0 (ASD Arten Seren Calcio).
  * Include: Login sicuro, menu dinamico per ruolo (DIREZIONE / SEGRETERIA / MISTER),
  * Dashboard live, Simulatore Sconto Fratelli & Borsa Solidale (esempio reale verificabile),
  * Gestione Utenti/PIN & Config/Audit (solo DIREZIONE) e guida installazione telefono.
@@ -305,14 +305,11 @@
       `;
     }
 
-    const rasdWarn = (state.user.ruolo === 'DIREZIONE' && data.rasdConfigurato === false)
-      ? `<div class="alert alert-warn mt-12"><strong>Azione richiesta:</strong> il numero <strong>RASD</strong> non è ancora impostato in <em>Sistema &gt; Configurazione</em>. Inseriscilo prima di emettere ricevute ufficiali.</div>`
-      : '';
+    const rasdWarn = '';
 
     root.innerHTML = `
       ${compleanniCard}
       <div class="grid kpi-grid">${kpiCards}</div>
-      ${rasdWarn}
       <div class="card mt-16">
         <div class="flex between" style="flex-wrap:wrap;gap:8px;">
           <div>
@@ -346,7 +343,7 @@
     if (ruolo === 'SEGRETERIA') return { stagioneAttiva: '2026/2027', kpi: base };
     return {
       stagioneAttiva: '2026/2027',
-      rasdConfigurato: false,
+      rasdConfigurato: true,
       kpi: Object.assign({}, base, {
         prenotazioniOggi: 3,
         richiesteCampoAttese: 2,
@@ -865,9 +862,9 @@
         window.AS_FASE5.openGlobalSearch(
           { mode: state.mode, user: state.user, stagioneAttiva: state.stagioneAttiva },
           (idAtleta) => {
-            openView('atleti');
+            navigate('atleti');
             setTimeout(() => {
-              const row = document.querySelector('[data-open-atleta="' + idAtleta + '"], [data-atleta-id="' + idAtleta + '"]');
+              const row = document.querySelector('[data-open-atl="' + idAtleta + '"], [data-open-atleta="' + idAtleta + '"], [data-atleta-id="' + idAtleta + '"]');
               if (row) row.click();
             }, 450);
           }

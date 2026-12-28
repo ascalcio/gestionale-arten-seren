@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v2.3.0-fase3.5)
+ * ASD Arten Seren Calcio (v5.1.0-fase3.6)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -55,6 +55,7 @@
           <label class="label-sm">Data emissione ricevuta</label>
           <input type="date" class="input input-sm" id="pDataEmissione" value="${U.todayIsoLocal()}">
         </div>
+        <div class="muted" style="grid-column:1 / -1;font-size:11px;margin-top:-6px;">Puoi inserire liberamente anche una data passata (es. mesi prima) per retrodatare pagamento ed emissione ricevuta.</div>
         <div>
           <label class="label-sm">Importo pagato (€) *</label>
           <input type="number" step="0.01" min="0.01" class="input input-sm" id="pImporto" value="${o.importoSuggerito ? Number(o.importoSuggerito).toFixed(2) : ''}" placeholder="es. 250.00">
@@ -105,12 +106,39 @@
     });
     if (!modal) return;
 
-    U.$('pTipoRic').addEventListener('change', () => {
+    let emisTouched = false;
+    U.$('pDataEmissione').addEventListener('change', () => { emisTouched = true; });
+    U.$('pData').addEventListener('change', () => {
+      if (!emisTouched && U.$('pData').value) {
+        U.$('pDataEmissione').value = U.$('pData').value;
+      }
+    });
+
+    function syncTipoRicevutaUi() {
       const t = U.$('pTipoRic').value;
       const cfg = TIPI_RIC_UI[t] || TIPI_RIC_UI.ISCRIZIONE_SOCIETA;
-      U.$('pNormaBox').textContent = cfg.norma;
-      if (!o.causale) U.$('pCausale').value = cfg.causaleDefault(stag);
-    });
+      const nBox = U.$('pNormaBox');
+      if (t === 'EROGAZIONE_LIBERALE') {
+        nBox.className = 'alert alert-warn mt-8';
+        nBox.style.fontSize = '12px';
+        nBox.innerHTML = o.idOrdine
+          ? `${U.esc(cfg.norma)}<br><strong>Modalità Materiale → Erogazione Liberale:</strong> l'ordine risulterà comunque <strong>SALDATO</strong>, in Tesoreria l'entrata andrà sotto <strong>EROGAZIONI</strong> e sul PDF non compariranno riferimenti ad articoli o atleta.`
+          : U.esc(cfg.norma);
+        U.$('pCausale').value = cfg.causaleDefault(stag);
+        if (U.$('pMetodo').value === 'CONTANTI') {
+          U.$('pMetodo').value = 'BONIFICO';
+          U.toast('Metodo impostato su Bonifico (obbligo tracciabilità per Erogazione Liberale).');
+        }
+      } else {
+        nBox.className = 'alert alert-info mt-8';
+        nBox.style.fontSize = '12px';
+        nBox.textContent = cfg.norma;
+        if (t === 'ACQUISTO_MATERIALE' && o.causale) U.$('pCausale').value = o.causale;
+        else if (!o.causale || U.$('pCausale').value.indexOf('Erogazione liberale') === 0) U.$('pCausale').value = cfg.causaleDefault(stag);
+      }
+    }
+    U.$('pTipoRic').addEventListener('change', syncTipoRicevutaUi);
+    syncTipoRicevutaUi();
 
     U.$('pCancelBtn').addEventListener('click', modal.close);
     U.$('pSaveBtn').addEventListener('click', async () => {
@@ -186,6 +214,190 @@
         if (r2.ok && onSaved) onSaved();
       });
     });
+  }
+
+  // =========================================================================
+  // MODALE MODIFICA / RETRODATAZIONE RICEVUTA + STORNO PAGAMENTO
+  // =========================================================================
+  function openModificaRicevutaModal(pag, ctx, onSaved) {
+    if (!pag || !pag.idPagamento) { U.toast('Ricevuta non trovata.'); return; }
+    const dataPagInit = pag.dataPagamento || U.todayIsoLocal();
+    const dataEmisInit = pag.dataEmissione || dataPagInit;
+    const metInit = pag.metodoPagamento || 'BONIFICO';
+    const isErog = pag.tipoRicevuta === 'EROGAZIONE_LIBERALE';
+
+    const bodyHtml = `
+      <div class="alert alert-info mb-12" style="font-size:12px;">
+        Modifica la ricevuta <strong>${U.esc(pag.numeroRicevuta || '')}</strong> (genera una nuova versione PDF su Drive e aggiorna automaticamente data e metodo in Tesoreria). Puoi inserire anche date di mesi fa per retrodatarla.
+      </div>
+      <div class="grid cols-2">
+        <div>
+          <label class="label-sm">Data pagamento (retrodatabile)</label>
+          <input type="date" class="input input-sm" id="mrDataPag" value="${U.esc(dataPagInit)}">
+        </div>
+        <div>
+          <label class="label-sm">Data emissione ricevuta (retrodatabile)</label>
+          <input type="date" class="input input-sm" id="mrDataEmis" value="${U.esc(dataEmisInit)}">
+        </div>
+        <div>
+          <label class="label-sm">Metodo di pagamento</label>
+          <select class="select select-sm" id="mrMetodo">
+            ${[['BONIFICO','Bonifico bancario'],['POS','POS / Carta'],['SATISPAY','Satispay'],['ASSEGNO','Assegno bancario'],['CONTANTI','Contanti (non tracciabile)']]
+              .map(([k, l]) => `<option value="${k}" ${metInit === k ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="label-sm">Codice Fiscale / P.IVA</label>
+          <input class="input input-sm" id="mrCf" value="${U.esc(pag.cfIntestatario || '')}" maxlength="16" style="text-transform:uppercase;">
+        </div>
+        <div style="grid-column:1 / -1;">
+          <label class="label-sm">Intestatario ricevuta *</label>
+          <input class="input input-sm" id="mrIntest" value="${U.esc(pag.intestatario || '')}" style="text-transform:uppercase;">
+        </div>
+        <div style="grid-column:1 / -1;">
+          <label class="label-sm">Indirizzo intestatario</label>
+          <input class="input input-sm" id="mrInd" value="${U.esc(pag.indirizzoIntestatario || '')}" style="text-transform:uppercase;">
+        </div>
+        <div style="grid-column:1 / -1;">
+          <label class="label-sm">Causale</label>
+          <input class="input input-sm" id="mrCausale" value="${U.esc(pag.causale || '')}">
+        </div>
+      </div>
+      <div id="mrResultBox" class="mt-12 hidden"></div>
+    `;
+
+    const modal = U.openModal({
+      title: `Modifica / Retrodata ${pag.numeroRicevuta || 'Ricevuta'}`,
+      subtitle: isErog ? 'Erogazione liberale — obbligo mezzo tracciabile' : 'Rigenerazione PDF + aggiornamento Tesoreria',
+      bodyHtml,
+      footerHtml: '<button type="button" class="btn btn-secondary btn-sm" id="mrCancelBtn">Chiudi</button><button type="button" class="btn btn-primary btn-sm" id="mrSaveBtn">Rigenera PDF aggiornato</button>',
+      wide: true
+    });
+    if (!modal) return;
+
+    U.$('mrCancelBtn').addEventListener('click', modal.close);
+    U.$('mrSaveBtn').addEventListener('click', async () => {
+      const met = U.$('mrMetodo').value;
+      const intest = U.$('mrIntest').value.trim().toUpperCase();
+      if (!intest) { U.toast('Inserisci l\'intestatario.'); return; }
+      if (isErog && met === 'CONTANTI') { U.toast('Per le Erogazioni Liberali è obbligatorio un metodo tracciabile.'); return; }
+
+      const btn = U.$('mrSaveBtn');
+      btn.disabled = true; btn.textContent = 'Rigenerazione PDF...';
+      const r = await window.AS_API.callApi('pagamenti.modificaRicevuta', {
+        idPagamento: pag.idPagamento,
+        dataPagamento: U.$('mrDataPag').value,
+        dataEmissione: U.$('mrDataEmis').value,
+        metodoPagamento: met,
+        intestatario: intest,
+        cfIntestatario: U.$('mrCf').value.trim().toUpperCase(),
+        indirizzoIntestatario: U.$('mrInd').value.trim().toUpperCase(),
+        causale: U.$('mrCausale').value.trim()
+      }, { timeoutMs: 45000 });
+      btn.disabled = false; btn.textContent = 'Rigenera PDF aggiornato';
+      if (!r.ok) { U.toast(r.error || 'Errore aggiornamento ricevuta.'); return; }
+
+      U.toast(r.message || 'Ricevuta aggiornata.');
+      const d = r.data || {};
+      const box = U.$('mrResultBox');
+      box.className = 'alert alert-ok mt-12';
+      box.innerHTML = `
+        <div><strong>Ricevuta ${U.esc(d.numeroRicevuta || pag.numeroRicevuta)} aggiornata (v${d.versione || 2})!</strong></div>
+        <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
+          ${d.linkPdf ? `<a href="${U.esc(d.linkPdf)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Apri nuovo PDF su Drive</a>` : ''}
+          <button type="button" class="btn btn-secondary btn-sm" id="mrSendMailBtn">Invia via Email</button>
+        </div>
+      `;
+      btn.classList.add('hidden');
+      if (onSaved) onSaved();
+
+      const sm = U.$('mrSendMailBtn');
+      if (sm) sm.addEventListener('click', async () => {
+        const to = prompt('Indirizzo email destinatario:', pag.email || '');
+        if (!to) return;
+        const mRes = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: pag.idPagamento, email: to });
+        U.toast(mRes.ok ? mRes.message : mRes.error);
+        if (mRes.ok && onSaved) onSaved();
+      });
+    });
+  }
+
+  async function triggerStornoPagamento(idPagamento, numeroRicevuta, ctx, onDone) {
+    if (!isDirezione(ctx)) { U.toast('Solo la Direzione può stornare/annullare una ricevuta.'); return; }
+    const motivo = prompt(`Motivo dello storno / annullamento della ricevuta ${numeroRicevuta || ''} (obbligatorio):\n\nL'iscrizione o l'ordine tornerà subito "da pagare" e potrai emettere una nuova ricevuta.`);
+    if (!motivo || !motivo.trim()) return;
+    const r = await window.AS_API.callApi('pagamenti.annulla', { idPagamento, motivo: motivo.trim() });
+    U.toast(r.ok ? r.message : r.error);
+    if (r.ok && onDone) onDone();
+  }
+
+  async function openSchedaRicevuteOrdineModal(ord, ctx, onChanged) {
+    const idLookup = ord.isEsterno ? 'ESTERNO' : ord.idAtleta;
+    const m = U.openModal({
+      title: `Ricevute ordine · ${ord.nomeAtleta}`,
+      subtitle: `${ord.descrizione} (x${ord.quantita})`,
+      bodyHtml: '<div id="ordRicList"><div class="muted" style="font-size:12.5px;">Caricamento ricevute...</div></div>',
+      footerHtml: ord.residuoFamiglia > 0
+        ? '<button type="button" class="btn btn-primary btn-sm" id="ordRicNewPagBtn">+ Incassa residuo</button>'
+        : '',
+      wide: true
+    });
+    if (!m) return;
+
+    const bNew = U.$('ordRicNewPagBtn');
+    if (bNew) bNew.addEventListener('click', () => {
+      m.close();
+      openRegistraPagamentoModal({
+        idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: ord.nomeAtleta,
+        tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: ord.nomeAtleta, email: ord.email || '',
+        importoSuggerito: ord.residuoFamiglia,
+        causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
+      }, ctx, onChanged);
+    });
+
+    const pRes = await window.AS_API.callApi('pagamenti.listAtleta', { idAtleta: idLookup });
+    const box = U.$('ordRicList');
+    if (!box) return;
+    const allRows = (pRes.ok && pRes.data && pRes.data.pagamenti) || [];
+    const rows = allRows.filter((p) => p.idOrdine === ord.idOrdine);
+    if (!rows.length) {
+      box.innerHTML = '<div class="muted" style="font-size:12.5px;">Nessuna ricevuta collegata a questo ordine.</div>';
+      return;
+    }
+    box.innerHTML = rows.map((p) => `
+      <div class="row-item mt-8" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;${p.stato === 'ANNULLATO' ? 'opacity:.6;' : ''}">
+        <div>
+          <strong class="mono">${U.esc(p.numeroRicevuta)}</strong>
+          <span class="badge ${p.stato === 'ANNULLATO' ? 'badge-err' : 'badge-ok'}" style="margin-left:4px;">${U.esc(p.stato)}</span>
+          ${p.tipoRicevuta === 'EROGAZIONE_LIBERALE' ? ' <span class="badge badge-warn">Erog. Lib.</span>' : ''}
+          <div class="muted" style="font-size:11px;">
+            Pag: ${U.fmtDataIta(p.dataPagamento)}${p.dataEmissione && p.dataEmissione !== p.dataPagamento ? ' · Emis: ' + U.fmtDataIta(p.dataEmissione) : ''} · ${U.euro(p.importoPagato)} · ${U.esc(p.metodoPagamento)}
+          </div>
+        </div>
+        <div class="flex gap-8" style="flex-wrap:wrap;">
+          ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
+          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-or-mod="${U.esc(p.idPagamento)}">Modifica / Data</button>` : ''}
+          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-or-mail="${U.esc(p.idPagamento)}">Email</button>` : ''}
+          ${p.stato !== 'ANNULLATO' && isDirezione(ctx) ? `<button type="button" class="btn btn-danger btn-sm" data-or-storno="${U.esc(p.idPagamento)}" data-or-num="${U.esc(p.numeroRicevuta)}">Storna</button>` : ''}
+        </div>
+      </div>`).join('');
+
+    box.querySelectorAll('[data-or-mod]').forEach((btn) => btn.addEventListener('click', () => {
+      const p = rows.find((x) => x.idPagamento === btn.dataset.orMod);
+      if (!p) return;
+      m.close();
+      openModificaRicevutaModal(Object.assign({}, p, { email: ord.email || '' }), ctx, onChanged);
+    }));
+    box.querySelectorAll('[data-or-mail]').forEach((btn) => btn.addEventListener('click', async () => {
+      const to = prompt('Email a cui inviare la ricevuta PDF:', ord.email || '');
+      if (!to) return;
+      const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: btn.dataset.orMail, email: to });
+      U.toast(res.ok ? res.message : res.error);
+      if (res.ok && onChanged) { m.close(); onChanged(); }
+    }));
+    box.querySelectorAll('[data-or-storno]').forEach((btn) => btn.addEventListener('click', () => {
+      triggerStornoPagamento(btn.dataset.orStorno, btn.dataset.orNum, ctx, () => { m.close(); if (onChanged) onChanged(); });
+    }));
   }
 
   // =========================================================================
@@ -269,9 +481,14 @@
                           : `<strong>${U.euro(o.importoDovutoFamiglia)}</strong><div class="muted" style="font-size:11px;">Residuo: ${U.euro(o.residuoFamiglia)}</div>`}
                       </td>
                       <td>
-                        ${o.residuoFamiglia > 0 && o.statoOrdine !== 'ANNULLATO'
-                          ? `<button type="button" class="btn btn-secondary btn-sm" data-pag-ord="${U.esc(o.idOrdine)}">Incassa</button>`
-                          : '<span class="badge badge-ok">Saldato</span>'}
+                        <div class="flex gap-8" style="flex-wrap:wrap;align-items:center;">
+                          ${o.residuoFamiglia > 0 && o.statoOrdine !== 'ANNULLATO'
+                            ? `<button type="button" class="btn btn-secondary btn-sm" data-pag-ord="${U.esc(o.idOrdine)}">Incassa</button>`
+                            : '<span class="badge badge-ok">Saldato</span>'}
+                          ${!o.gratuitoPrimaSquadra && o.statoOrdine !== 'ANNULLATO' && (Number(o.importoPagato || 0) > 0 || o.residuoFamiglia <= 0)
+                            ? `<button type="button" class="btn btn-secondary btn-sm" data-ric-ord="${U.esc(o.idOrdine)}">Ricevute</button>`
+                            : ''}
+                        </div>
                       </td>
                     </tr>`).join('') || '<tr><td colspan="5" class="muted">Nessun ordine trovato.</td></tr>'}
                 </tbody>
@@ -415,6 +632,11 @@
             importoSuggerito: ord.residuoFamiglia,
             causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
           }, ctx, () => renderMateriale(root, ctx));
+        }));
+        pane.querySelectorAll('[data-ric-ord]').forEach((b) => b.addEventListener('click', () => {
+          const ord = ordini.find((x) => x.idOrdine === b.dataset.ricOrd);
+          if (!ord) return;
+          openSchedaRicevuteOrdineModal(ord, ctx, () => renderMateriale(root, ctx));
         }));
       } else {
         pane.innerHTML = `
@@ -707,7 +929,9 @@
                         <div class="flex gap-8" style="flex-wrap:wrap;">
                           ${r.residuoFamiglia > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-inc-isc="${U.esc(r.idIscrizione)}">Incassa</button>` : ''}
                           ${r.linkPdf ? `<a href="${U.esc(r.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
+                          ${r.idUltimoPagamento ? `<button type="button" class="btn btn-secondary btn-sm" data-mod-isc="${U.esc(r.idUltimoPagamento)}">Modifica / Data</button>` : ''}
                           ${r.idUltimoPagamento && !r.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-inv-isc="${U.esc(r.idUltimoPagamento)}" data-mail-sug="${U.esc(r.emailSuggerita || '')}">Invia Email</button>` : ''}
+                          ${isDir && r.idUltimoPagamento ? `<button type="button" class="btn btn-danger btn-sm" data-storno-isc="${U.esc(r.idUltimoPagamento)}" data-num-isc="${U.esc(r.numeroRicevuta || '')}">Storna</button>` : ''}
                         </div>
                       </td>
                     </tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuna iscrizione trovata.</td></tr>'}
@@ -737,6 +961,24 @@
           U.toast(res.ok ? res.message : res.error);
           if (res.ok) renderEconomia(root, ctx);
         }));
+        pane.querySelectorAll('[data-mod-isc]').forEach((b) => b.addEventListener('click', () => {
+          const r = iscList.find((x) => x.idUltimoPagamento === b.dataset.modIsc);
+          if (!r) return;
+          openModificaRicevutaModal({
+            idPagamento: r.idUltimoPagamento, numeroRicevuta: r.numeroRicevuta,
+            tipoRicevuta: r.tipoRicevutaUltimoPagamento || 'ISCRIZIONE_SOCIETA',
+            dataPagamento: r.dataUltimoPagamento, dataEmissione: r.dataEmissioneUltimoPagamento,
+            metodoPagamento: r.metodoUltimoPagamento || 'BONIFICO',
+            intestatario: r.intestatarioUltimoPagamento || r.intestatarioSuggerito,
+            cfIntestatario: r.cfUltimoPagamento || r.cfSuggerito,
+            indirizzoIntestatario: r.indirizzoUltimoPagamento || r.indirizzoSuggerito,
+            causale: r.causaleUltimoPagamento || '',
+            email: r.emailSuggerita || ''
+          }, ctx, () => renderEconomia(root, ctx));
+        }));
+        pane.querySelectorAll('[data-storno-isc]').forEach((b) => b.addEventListener('click', () => {
+          triggerStornoPagamento(b.dataset.stornoIsc, b.dataset.numIsc, ctx, () => renderEconomia(root, ctx));
+        }));
         return;
       }
 
@@ -764,9 +1006,10 @@
                       <td>
                         <div class="flex gap-8" style="flex-wrap:wrap;">
                           ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
+                          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-mod-ric="${U.esc(p.idPagamento)}">Modifica / Data</button>` : ''}
                           ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-mail-ric="${U.esc(p.idPagamento)}">Email</button>` : ''}
                           ${p.stato !== 'ANNULLATO' && !p.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-ok-inv="${U.esc(p.idPagamento)}">Segna inviata</button>` : ''}
-                          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-danger btn-sm" data-ann-ric="${U.esc(p.idPagamento)}">Annulla</button>` : ''}
+                          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-danger btn-sm" data-ann-ric="${U.esc(p.idPagamento)}" data-ann-num="${U.esc(p.numeroRicevuta)}">Storna / Annulla</button>` : ''}
                         </div>
                       </td>
                     </tr>`).join('') || '<tr><td colspan="5" class="muted">Nessuna ricevuta emessa.</td></tr>'}
@@ -788,12 +1031,12 @@
           U.toast(r.ok ? r.message : r.error);
           if (r.ok) renderEconomia(root, ctx);
         }));
-        pane.querySelectorAll('[data-ann-ric]').forEach((b) => b.addEventListener('click', async () => {
-          const motivo = prompt('Motivo annullamento ricevuta (obbligatorio):');
-          if (!motivo) return;
-          const r = await window.AS_API.callApi('pagamenti.annulla', { idPagamento: b.dataset.annRic, motivo });
-          U.toast(r.ok ? r.message : r.error);
-          if (r.ok) renderEconomia(root, ctx);
+        pane.querySelectorAll('[data-mod-ric]').forEach((b) => b.addEventListener('click', () => {
+          const p = pagData.pagamenti.find((x) => x.idPagamento === b.dataset.modRic);
+          if (p) openModificaRicevutaModal(p, ctx, () => renderEconomia(root, ctx));
+        }));
+        pane.querySelectorAll('[data-ann-ric]').forEach((b) => b.addEventListener('click', () => {
+          triggerStornoPagamento(b.dataset.annRic, b.dataset.annNum, ctx, () => renderEconomia(root, ctx));
         }));
         return;
       }
@@ -1007,6 +1250,13 @@
             </div>`).join('')}
         </div>
 
+        <div class="form-section mt-12">
+          <div class="form-section-title">
+            <span>4. Ricevute Emesse (Storico, Retrodata &amp; Storno)</span>
+          </div>
+          <div id="popRicList"><div class="muted" style="font-size:12px;">Caricamento ricevute...</div></div>
+        </div>
+
         <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
           <button type="button" class="btn btn-secondary btn-sm" id="popWaAllBtn" style="border-color:#25D366;color:#4ADE80;">Invia Promemoria WhatsApp</button>
         </div>
@@ -1073,6 +1323,48 @@
           else window.open(url, '_blank', 'noopener');
         }
       });
+
+      if (ctx.mode === 'LIVE') {
+        window.AS_API.callApi('pagamenti.listAtleta', { idAtleta: r.idAtleta }).then((pRes) => {
+          const box = U.$('popRicList');
+          if (!box) return;
+          const rows = (pRes.ok && pRes.data && pRes.data.pagamenti) || [];
+          if (!rows.length) { box.innerHTML = '<div class="muted" style="font-size:12px;">Nessuna ricevuta emessa.</div>'; return; }
+          box.innerHTML = rows.map((p) => `
+            <div class="row-item mt-8" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;${p.stato === 'ANNULLATO' ? 'opacity:.6;' : ''}">
+              <div>
+                <strong class="mono">${U.esc(p.numeroRicevuta)}</strong>
+                <span class="badge ${p.stato === 'ANNULLATO' ? 'badge-err' : 'badge-ok'}" style="margin-left:4px;">${U.esc(p.stato)}</span>
+                ${p.tipoRicevuta === 'EROGAZIONE_LIBERALE' ? ' <span class="badge badge-warn">Erog. Lib.</span>' : ''}
+                <div class="muted" style="font-size:11px;">
+                  Pag: ${U.fmtDataIta(p.dataPagamento)}${p.dataEmissione && p.dataEmissione !== p.dataPagamento ? ' · Emis: ' + U.fmtDataIta(p.dataEmissione) : ''} · ${U.euro(p.importoPagato)} · ${U.esc(p.metodoPagamento)}
+                </div>
+              </div>
+              <div class="flex gap-8" style="flex-wrap:wrap;">
+                ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
+                ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-pr-mod="${U.esc(p.idPagamento)}">Modifica / Data</button>` : ''}
+                ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-pr-mail="${U.esc(p.idPagamento)}">Email</button>` : ''}
+                ${p.stato !== 'ANNULLATO' && isDirezione(ctx) ? `<button type="button" class="btn btn-danger btn-sm" data-pr-storno="${U.esc(p.idPagamento)}" data-pr-num="${U.esc(p.numeroRicevuta)}">Storna</button>` : ''}
+              </div>
+            </div>`).join('');
+          box.querySelectorAll('[data-pr-mod]').forEach((btn) => btn.addEventListener('click', () => {
+            const p = rows.find((x) => x.idPagamento === btn.dataset.prMod);
+            if (!p) return;
+            m.close();
+            openModificaRicevutaModal(Object.assign({}, p, { email: r.emailSuggerita || '' }), ctx, () => renderPagamenti(root, ctx));
+          }));
+          box.querySelectorAll('[data-pr-storno]').forEach((btn) => btn.addEventListener('click', () => {
+            triggerStornoPagamento(btn.dataset.prStorno, btn.dataset.prNum, ctx, () => { m.close(); renderPagamenti(root, ctx); });
+          }));
+          box.querySelectorAll('[data-pr-mail]').forEach((btn) => btn.addEventListener('click', async () => {
+            const to = prompt('Email a cui inviare la ricevuta PDF:', r.emailSuggerita || '');
+            if (!to) return;
+            const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: btn.dataset.prMail, email: to });
+            U.toast(res.ok ? res.message : res.error);
+            if (res.ok) { m.close(); renderPagamenti(root, ctx); }
+          }));
+        });
+      }
     }
 
     function draw() {
@@ -1176,7 +1468,7 @@
             <h2 class="card-title">Ordini Materiale Esterni (${ordiniEsterni.length})</h2>
             <div class="as-clist mt-12">
               ${ordiniEsterni.length === 0 ? '<div class="muted">Nessun ordine materiale di esterni.</div>' : ordiniEsterni.map((o) => {
-                const sem = semStato(o.importoDovuto || o.residuoFamiglia, o.importoPagato || 0, o.residuoFamiglia, 'Materiale');
+                const sem = semStato(o.importoDovutoFamiglia !== undefined ? o.importoDovutoFamiglia : (o.importoDovuto || o.residuoFamiglia), o.importoPagato || 0, o.residuoFamiglia, 'Materiale');
                 return `
                   <div class="as-crow" data-open-est="${U.esc(o.idOrdine)}">
                     <div class="as-crow-main">
@@ -1193,7 +1485,11 @@
         `;
         pane.querySelectorAll('[data-open-est]').forEach((rowEl) => rowEl.addEventListener('click', () => {
           const ord = ordiniEsterni.find((x) => x.idOrdine === rowEl.dataset.openEst);
-          if (!ord || ord.residuoFamiglia <= 0) return;
+          if (!ord) return;
+          if (ord.residuoFamiglia <= 0) {
+            openSchedaRicevuteOrdineModal(ord, ctx, () => renderPagamenti(root, ctx));
+            return;
+          }
           openRegistraPagamentoModal({
             idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: ord.nomeAtleta,
             tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: ord.nomeAtleta, email: ord.email || '',
@@ -1205,5 +1501,5 @@
     draw();
   }
 
-  window.AS_FASE3 = { openRegistraPagamentoModal, renderPagamenti, renderMateriale, renderEconomia };
+  window.AS_FASE3 = { openRegistraPagamentoModal, openModificaRicevutaModal, renderPagamenti, renderMateriale, renderEconomia };
 })();

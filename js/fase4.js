@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.0.1 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.1.0 — Stadium Night Pro Edition)
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -435,7 +435,7 @@
 
     const S = {
       tab: 'seduta',
-      catsSel: init.mieCategorie.length ? [init.mieCategorie[0]] : (init.tutteCategorie.length ? [init.tutteCategorie[0]] : []),
+      catsSel: [],
       dataSeduta: oggi,
       intensita: 'MEDIA',
       noteSeduta: '',
@@ -485,7 +485,7 @@
       hasOfflineDraft: false
     };
 
-    const DRAFT_KEY = 'as_f4_seduta_draft_' + ((ctx.user && ctx.user.id) || 'u');
+    const DRAFT_KEY = 'as_f4_seduta_draft_v2_' + ((ctx.user && ctx.user.id) || 'u');
     function saveSedutaDraft() {
       if (S.editIdScheda) return;
       try {
@@ -716,7 +716,7 @@
             <span class="muted" style="font-size:11px;">FQ = Fuori Quota</span>
           </div>
           <div class="f4-roll-grid">
-            ${S.appello.length === 0 ? '<div class="muted" style="grid-column:1/-1;font-size:12.5px;">Nessun atleta idoneo trovato per le categorie selezionate.</div>' : S.appello.map((g) => {
+            ${S.appello.length === 0 ? `<div class="muted" style="grid-column:1/-1;font-size:12.5px;">${S.catsSel.length ? 'Nessun atleta idoneo trovato per le categorie selezionate.' : 'Seleziona una o più categorie qui sopra per caricare l\'appello giocatori.'}</div>` : S.appello.map((g) => {
               const isAss = S.assentiIds.has(g.idAtleta);
               const mot = S.assentiMotivi[g.idAtleta] || '';
               return `

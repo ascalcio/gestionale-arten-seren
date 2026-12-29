@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 5 — Suite Pro Completa (v5.0.0)
+ * Modulo Frontend Fase 5 — Suite Pro Completa (v5.2.1)
  * ASD Arten Seren Calcio:
  *  1. Hub Comunicazioni & Broadcast WhatsApp (Visite, Saldi, Compleanni, Rubrica/CCN per categoria)
  *  2. Fabbisogno Fornitore aggregato per Taglia + Segna tutti come ORDINATO
@@ -247,7 +247,7 @@
           <h3 class="card-title">Riepilogo per Articolo e Taglia</h3>
           ${f.righe.length === 0 ? '<div class="muted">Nessun articolo da ordinare al momento.</div>' : `
             <div class="table-wrap">
-              <table class="table">
+              <table class="data-table">
                 <thead><tr><th>Articolo / Kit</th><th>Taglia</th><th style="text-align:right;">Quantità</th></tr></thead>
                 <tbody>
                   ${f.righe.map((r) => `<tr><td><strong>${U.esc(r.articolo)}</strong></td><td><span class="badge badge-orange">${U.esc(r.taglia)}</span></td><td style="text-align:right;font-weight:900;font-size:14px;">${r.quantita}</td></tr>`).join('')}
@@ -331,7 +331,16 @@
         const cat = prompt('Conferma categoria per ' + p.nomeCompleto + ':', p.categoriaRichiesta || 'PRIMI CALCI');
         if (!cat) return;
         b.disabled = true;
-        const r = await window.AS_API.callApi('fase5.approvaPreiscrizione', { idPreiscrizione: p.idPreiscrizione, categoria: cat.toUpperCase(), confermaDuplicato: true });
+        let r = await window.AS_API.callApi('fase5.approvaPreiscrizione', { idPreiscrizione: p.idPreiscrizione, categoria: cat.toUpperCase(), confermaDuplicato: false });
+        if (!r.ok && r.code === 'DUPLICATE_FOUND') {
+          const force = confirm((r.error || 'Possibile atleta già presente in archivio.') + '\n\nVuoi creare comunque una nuova scheda atleta?');
+          if (force) {
+            r = await window.AS_API.callApi('fase5.approvaPreiscrizione', { idPreiscrizione: p.idPreiscrizione, categoria: cat.toUpperCase(), confermaDuplicato: true });
+          } else {
+            b.disabled = false;
+            return;
+          }
+        }
         b.disabled = false;
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { S.preData = null; draw(); }
@@ -431,7 +440,7 @@
         <div class="card mt-12">
           <h3 class="card-title">Quote &amp; Annate Categorie (${U.esc(sd.stagioneVisualizzata)})</h3>
           <div class="table-wrap">
-            <table class="table">
+            <table class="data-table">
               <thead><tr><th>Categoria</th><th>Annate</th><th>Standard €</th><th>1ª Iscr. €</th><th>Sconto Frat. %</th><th></th></tr></thead>
               <tbody>
                 ${sd.categorie.map((c) => `

@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.2.0 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.2.1 — Stadium Night Pro Edition)
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -1397,12 +1397,32 @@
           U.toast(r.ok ? r.message : r.error);
           if (r.ok && r.data) {
             m.close();
-            if (r.data.htmlPreview) {
-              const w = window.open('', '_blank');
-              if (w) { w.document.write(r.data.htmlPreview); w.document.close(); setTimeout(() => w.print(), 350); }
-              else if (r.data.linkDrive) window.open(r.data.linkDrive, '_blank', 'noopener');
-            } else if (r.data.linkDrive) {
-              window.open(r.data.linkDrive, '_blank', 'noopener');
+            const dPdf = r.data;
+            const prevHtml = dPdf.htmlPreview
+              ? `<div class="flex gap-8 mb-12" style="flex-wrap:wrap;">
+                   <button type="button" class="btn btn-primary btn-sm" id="distPrintBtn">Stampa / Salva PDF</button>
+                   ${dPdf.linkDrive ? `<a href="${U.esc(dPdf.linkDrive)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri PDF su Drive ↗</a>` : ''}
+                 </div>
+                 <iframe id="distPreviewFrame" style="width:100%;height:420px;border:1px solid var(--border);border-radius:10px;background:#fff;"></iframe>`
+              : (dPdf.linkDrive
+                  ? `<div class="alert alert-ok">Distinta salvata su Drive privato.</div><a href="${U.esc(dPdf.linkDrive)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm mt-8">Apri PDF su Drive ↗</a>`
+                  : '<div class="alert alert-ok">Distinta generata.</div>');
+            const pm = U.openModal({
+              title: `Distinta Gara · ${S.convCat}`,
+              subtitle: `${U.fmtDataIta(S.convData)} · ${dPdf.count || ids.length} atleti`,
+              bodyHtml: prevHtml,
+              wide: true
+            });
+            if (pm && dPdf.htmlPreview) {
+              const fr = U.$('distPreviewFrame');
+              if (fr) fr.srcdoc = dPdf.htmlPreview;
+              const pBtn = U.$('distPrintBtn');
+              if (pBtn) pBtn.addEventListener('click', () => {
+                if (fr && fr.contentWindow) {
+                  fr.contentWindow.focus();
+                  fr.contentWindow.print();
+                }
+              });
             }
           }
         });

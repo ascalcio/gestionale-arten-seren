@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend v2.9.1 — Dashboard Pro (Header compatto a icone + Popup Zoom Partite + Promemoria + Radar)
+ * Modulo Frontend v5.2.1 — Dashboard Pro (Header compatto a icone + Popup Zoom Partite + Promemoria + Radar)
  * Ordine Dashboard (dall'alto verso il basso):
  *  1. Compleanni (Oggi & Prossimi 7 giorni)
  *  2. Prima Squadra - 3^ Categoria (Widget Tuttocampo: PC affiancati, Mobile icone compatte + Popup ingrandimento)
@@ -256,10 +256,10 @@
               <h2 class="card-title" style="margin:0;color:#FBBF24;">⚠️ Azioni Richieste &amp; Promemoria (${aperti.length})</h2>
               <div class="muted" style="font-size:12px;">Scadenze societarie, iscrizioni tornei, bilanci e attività da completare</div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="btnAddPromemoria">+ Aggiungi promemoria</button>
+            ${canConfigWidget ? `<button type="button" class="btn btn-primary btn-sm" id="btnAddPromemoria">+ Aggiungi promemoria</button>` : ''}
           </div>
           <div class="grid mt-12" style="gap:8px;">
-            ${aperti.length === 0 ? '<div class="muted" style="font-size:13px;">Nessun promemoria aperto. Usa "+ Aggiungi promemoria" per inserire una scadenza o attività.</div>' : aperti.map((p) => {
+            ${aperti.length === 0 ? `<div class="muted" style="font-size:13px;">${canConfigWidget ? 'Nessun promemoria aperto. Usa "+ Aggiungi promemoria" per inserire una scadenza o attività.' : 'Nessun promemoria aperto.'}</div>` : aperti.map((p) => {
               const gg = daysDiffFromToday(p.scadenza);
               const badgeScad = p.scadenza
                 ? `<span class="badge ${gg !== null && gg <= 7 ? 'badge-err' : 'badge-warn'}">Scad: ${U.fmtDataIta(p.scadenza)}${gg !== null && gg < 0 ? ' (SCADUTO)' : ''}</span>`
@@ -271,10 +271,10 @@
                     ${p.note ? `<div class="muted" style="font-size:12px;margin-top:2px;">${U.esc(p.note)}</div>` : ''}
                     ${p.linkDoc ? `<div class="mt-4"><a href="${U.esc(p.linkDoc)}" target="_blank" rel="noopener" style="font-size:12px;color:var(--orange);">Apri documento allegato ↗</a></div>` : ''}
                   </div>
-                  <div class="flex gap-8">
+                  ${canConfigWidget ? `<div class="flex gap-8">
                     <button type="button" class="btn btn-secondary btn-sm" data-done-prm="${U.esc(p.idPromemoria)}">✓ Fatto</button>
                     <button type="button" class="btn btn-danger btn-sm" data-del-prm="${U.esc(p.idPromemoria)}">Elimina</button>
-                  </div>
+                  </div>` : ''}
                 </div>`;
             }).join('')}
             ${fatti.length ? `
@@ -284,10 +284,10 @@
                   ${fatti.map((p) => `
                     <div class="row-item" style="opacity:.65;justify-content:space-between;align-items:center;">
                       <span style="text-decoration:line-through;font-size:12.5px;">${U.esc(p.titolo)}</span>
-                      <div class="flex gap-8">
+                      ${canConfigWidget ? `<div class="flex gap-8">
                         <button type="button" class="btn btn-secondary btn-sm" data-done-prm="${U.esc(p.idPromemoria)}">Riapri</button>
                         <button type="button" class="btn btn-danger btn-sm" data-del-prm="${U.esc(p.idPromemoria)}">✕</button>
-                      </div>
+                      </div>` : ''}
                     </div>`).join('')}
                 </div>
               </details>` : ''}
@@ -303,10 +303,10 @@
               <h2 class="card-title" style="margin:0;">📡 Radar FIGC / LND Veneto, Belluno, Treviso &amp; Bandi</h2>
               <div class="muted" style="font-size:12px;">Controllo automatico giornaliero comunicati, iscrizioni campionati e bandi sportivi</div>
             </div>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnRefreshRadar">Aggiorna ora</button>
+            ${canConfigWidget ? `<button type="button" class="btn btn-secondary btn-sm" id="btnRefreshRadar">Aggiorna ora</button>` : ''}
           </div>
           <div class="grid mt-12" style="gap:8px;">
-            ${radar.length === 0 ? '<div class="muted" style="font-size:13px;">Nessuna segnalazione caricata. Clicca "Aggiorna ora" per interrogare i portali LND/FIGC e Bandi.</div>' : radar.map((n) => `
+            ${radar.length === 0 ? `<div class="muted" style="font-size:13px;">${canConfigWidget ? 'Nessuna segnalazione caricata. Clicca "Aggiorna ora" per interrogare i portali LND/FIGC e Bandi.' : 'Nessuna segnalazione caricata al momento.'}</div>` : radar.map((n) => `
               <div class="row-item" style="display:block;">
                 <div class="flex between" style="gap:8px;flex-wrap:wrap;align-items:center;">
                   <div>
@@ -316,8 +316,8 @@
                   </div>
                   <div class="flex gap-8">
                     ${n.linkUrl ? `<a href="${U.esc(n.linkUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri documento</a>` : ''}
-                    <button type="button" class="btn btn-primary btn-sm" data-pin-rad="${U.esc(n.idNews)}">+ In Azioni</button>
-                    <button type="button" class="btn btn-secondary btn-sm" data-arch-rad="${U.esc(n.idNews)}" title="Archivia">✕</button>
+                    ${canConfigWidget ? `<button type="button" class="btn btn-primary btn-sm" data-pin-rad="${U.esc(n.idNews)}">+ In Azioni</button>
+                    <button type="button" class="btn btn-secondary btn-sm" data-arch-rad="${U.esc(n.idNews)}" title="Archivia">✕</button>` : ''}
                   </div>
                 </div>
                 <div style="font-weight:700;margin-top:6px;">${U.esc(n.titolo)}</div>
@@ -397,7 +397,8 @@
       }
 
       // --- EVENTI PROMEMORIA ---
-      U.$('btnAddPromemoria').addEventListener('click', () => {
+      const btnAddPrm = U.$('btnAddPromemoria');
+      if (btnAddPrm) btnAddPrm.addEventListener('click', () => {
         const bodyHtml = `
           <div class="grid cols-2">
             <div style="grid-column:1 / -1;"><label class="label-sm">Cosa ricordare *</label><input class="input input-sm" id="prmTitolo" placeholder="es. Iscrivere 2ª squadra Pulcini al campionato"></div>
@@ -435,7 +436,8 @@
       }));
 
       // --- EVENTI RADAR ---
-      U.$('btnRefreshRadar').addEventListener('click', async () => {
+      const btnRefRad = U.$('btnRefreshRadar');
+      if (btnRefRad) btnRefRad.addEventListener('click', async () => {
         const btn = U.$('btnRefreshRadar');
         btn.disabled = true; btn.textContent = 'Ricerca in corso...';
         const r = await window.AS_API.callApi('radar.refresh', {}, { timeoutMs: 45000 });

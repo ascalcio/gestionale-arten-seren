@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v5.2.0-fase3.7)
+ * ASD Arten Seren Calcio (v5.2.1-fase3.7)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -912,7 +912,9 @@
           { label: 'Bonifico', val: pm.BONIFICO || 0, color: '#22C55E' },
           { label: 'POS / Carta', val: pm.POS || 0, color: '#38BDF8' },
           { label: 'Satispay', val: pm.SATISPAY || 0, color: '#FF6A00' },
-          { label: 'Contanti', val: pm.CONTANTI || 0, color: '#F59E0B' }
+          { label: 'Assegno', val: pm.ASSEGNO || 0, color: '#A855F7' },
+          { label: 'Contanti', val: pm.CONTANTI || 0, color: '#F59E0B' },
+          { label: 'Altro', val: pm.ALTRO || 0, color: '#9BA1A6' }
         ];
 
         const maxMese = Math.max(1, ...mesi.map((m) => Math.max(m.entrate, m.uscite)));
@@ -1009,7 +1011,7 @@
                       <td class="mono">${r.residuoFamiglia > 0 ? `<strong style="color:var(--warn);">${U.euro(r.residuoFamiglia)}</strong>` : '<span class="badge badge-ok">Saldato</span>'}</td>
                       <td>
                         ${r.numeroRicevuta
-                          ? `<div class="mono" style="font-size:12px;">${U.esc(r.numeroRicevuta)}</div>${r.ricevutaInviata ? '<span class="badge badge-ok">Inviata</span>' : '<span class="badge badge-warn">Da inviare</span>'}`
+                          ? `<div class="mono" style="font-size:12px;">${U.esc(r.numeroRicevuta)}</div>${r.ricevutaInviata ? '<span class="badge badge-ok">Inviata</span>' : `<span class="badge badge-warn">${(r.ricevuteNonInviateCount || 0) > 1 ? `Da inviare (${r.ricevuteNonInviateCount})` : 'Da inviare'}</span>`}`
                           : '<span class="muted">Nessuna</span>'}
                       </td>
                       <td>

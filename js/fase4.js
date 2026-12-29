@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.1.0 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.1.1 — Stadium Night Pro Edition)
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -441,6 +441,7 @@
       noteSeduta: '',
       editIdScheda: '',
       appello: [],
+      appelloNonDisp: [],
       assentiIds: new Set(),
       assentiMotivi: {},
       fasiSel: { attivazione: [], analitica: [], situazionale: [], partita: [] },
@@ -539,10 +540,11 @@
     applyIdealMinFromCat();
 
     async function loadAppello(preserveAssenti) {
-      if (!S.catsSel.length) { S.appello = []; return; }
+      if (!S.catsSel.length) { S.appello = []; S.appelloNonDisp = []; return; }
       const r = await window.AS_API.callApi('campo4.giocatoriAppello', { categorie: S.catsSel, dataSeduta: S.dataSeduta });
       if (r.ok && r.data) {
         S.appello = r.data.giocatori || [];
+        S.appelloNonDisp = r.data.nonDisponibili || [];
         if (!preserveAssenti) { S.assentiIds = new Set(); S.assentiMotivi = {}; }
       }
     }
@@ -737,6 +739,19 @@
                 </div>`;
             }).join('')}
           </div>
+          ${S.appelloNonDisp && S.appelloNonDisp.length ? `
+          <div class="mt-12" style="padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+            <h4 class="card-title" style="color:var(--err);font-size:13px;margin-bottom:8px;">Non Disponibili / Non Convocabili (${S.appelloNonDisp.length})</h4>
+            ${S.appelloNonDisp.map((g) => `
+              <div class="f4-conv-card" style="border-color:rgba(239,68,68,0.35);background:rgba(239,68,68,0.08);">
+                <div style="min-width:0;">
+                  <strong style="color:#FCA5A5;">${U.esc(g.nomeCompleto)}</strong>
+                  ${g.tipoAtleta && g.tipoAtleta !== 'Rosa' ? ` <span class="badge badge-muted" style="font-size:9.5px;">${U.esc(g.tipoAtleta)}</span>` : ''}
+                  <div style="font-size:11.5px;color:#F87171;">${U.esc(g.motivoNonDisponibile || 'Non disponibile')}</div>
+                </div>
+                <span class="badge badge-err">STOP</span>
+              </div>`).join('')}
+          </div>` : ''}
         </div>
 
         <div class="card mt-12">

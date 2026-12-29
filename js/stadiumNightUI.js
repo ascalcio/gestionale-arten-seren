@@ -1,5 +1,5 @@
 /**
- * Modulo UI v3.2 — Stadium Night + Neon Pulse Nav + Icone Premium Duotone
+ * Modulo UI v5.2 — Stadium Night + Neon Pulse Nav + Icone Premium Duotone
  * ASD Arten Seren Calcio — Restyling grafico non invasivo (drop-in)
  *
  * Funzionalità incluse:
@@ -393,6 +393,9 @@
     const bnav = document.querySelector('.bottom-nav, nav.bottom-nav, .mobile-nav, .tabbar');
     if (!bnav) return;
     const items = bnav.querySelectorAll('button, a');
+    // Se "Pagamenti" è già presente nel menu inferiore (app.js v5.2.0), non toccare "Famiglie"
+    const hasPag = Array.from(items).some((el) => /pagament/i.test(((el.dataset && (el.dataset.view || el.dataset.nav || el.dataset.route)) || el.textContent || '')));
+    if (hasPag) return;
     items.forEach((el) => {
       if (el.dataset.snSwappedPag) return;
       const raw = ((el.dataset && (el.dataset.view || el.dataset.nav || el.dataset.route)) || el.textContent || '').toLowerCase();
@@ -426,7 +429,7 @@
     // 1. Inserisci/aggiorna la riga brand "ASD ARTEN SEREN" sopra il titolo di pagina
     const titleParent = titleEl.parentElement;
     if (titleParent) {
-      const subEl = titleParent.querySelector('#topbarSub, .topbar-sub, .muted');
+      const subEl = titleParent.querySelector('#topbarMeta, .topbar-meta, #topbarSub, .topbar-sub, .muted');
       let stagioneText = 'Stagione 2026/2027';
 
       // Pulisce SEMPRE l'eventuale "Stagione 20XX/20XX ·" ripetuto dal sottotitolo

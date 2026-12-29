@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.1.0-fase2)
+ * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.2.0-fase2)
  * ASD Arten Seren Calcio: Anagrafiche, Iscrizioni, Visite Mediche, Famiglie & Documenti Drive privati.
  * Aggiornamento v2.1.2:
  *  - Cittadinanza e Nazione di nascita (con supporto estero EE).
@@ -336,7 +336,45 @@
   function getAtletaTel(a) {
     const minor = a.minorenne !== undefined ? a.minorenne : U.isMinorenne(a.dataNascita);
     const g0 = (a.genitoriContatti || [])[0];
-    return minor ? (g0 ? g0.telefono : (a.telefonoGenitore || a.telefono)) : (a.telefono || (g0 ? g0.telefono : ''));
+    return minor
+      ? (g0 ? g0.telefono : (a.telefonoWhatsApp || a.telefonoGenitore || a.telefono || ''))
+      : (a.telefono || a.telefonoWhatsApp || (g0 ? g0.telefono : '') || '');
+  }
+
+  function getDocIdAlert(a) {
+    const scad = a.scadenzaDocumento || '';
+    if (!scad) return null;
+    const t = new Date(); t.setHours(0, 0, 0, 0);
+    const d = new Date(scad + 'T00:00:00');
+    if (isNaN(d.getTime())) return null;
+    const gg = Math.round((d - t) / 86400000);
+    if (gg < 0) return { cls: 'as-sem-err', label: 'Doc ID scaduto' };
+    if (gg <= 30) return { cls: 'as-sem-warn', label: `Doc ID (${gg}gg)` };
+    return null;
+  }
+
+  function getCompletezzaAtleta(a) {
+    const df = a.documentiFlags || {};
+    const mancanti = [];
+    let ok = 0;
+    if (a.codiceFiscale && String(a.codiceFiscale).length === 16) ok++; else mancanti.push('Codice Fiscale');
+    if (df.hasModuloFirmato) ok++; else mancanti.push('Modulo firmato');
+    if (a.statoVisita === 'VALIDA' || a.statoVisita === 'IN_SCADENZA') ok++; else mancanti.push('Visita medica valida');
+    if (a.statoTesseramento === 'TESSERATO') ok++; else mancanti.push('Tesseramento');
+    if (df.hasDocumentoIdentita || a.numeroDocumento) ok++; else mancanti.push('Documento identità');
+    const cls = ok === 5 ? 'as-sem-ok' : (ok >= 3 ? 'as-sem-warn' : 'as-sem-err');
+    return { ok, tot: 5, mancanti, cls, title: mancanti.length ? ('Manca: ' + mancanti.join(', ')) : 'Scheda completa al 100%' };
+  }
+
+  function addMonthsIso(isoBase, months) {
+    const base = isoBase && /^\d{4}-\d{2}-\d{2}/.test(isoBase) ? new Date(isoBase.slice(0, 10) + 'T00:00:00') : new Date();
+    if (isNaN(base.getTime())) return U.todayIsoLocal();
+    const d = new Date(base.getTime());
+    d.setMonth(d.getMonth() + (months || 12));
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
   }
 
   function buildVisitaWaUrl(a) {
@@ -447,7 +485,7 @@
       ordiniByAtl[o.idAtleta].push(o);
     });
 
-    const filterState = { q: '', cat: 'TUTTE', vis: 'TUTTE', onlyUrgent: false, sortBy: 'NOME', groupByCat: false };
+    const filterState = { q: '', cat: (ctx.navOpts && ctx.navOpts.cat) || 'TUTTE', vis: (ctx.navOpts && ctx.navOpts.vis) || 'TUTTE', onlyUrgent: Boolean(ctx.navOpts && ctx.navOpts.onlyUrgent), sortBy: 'NOME', groupByCat: false };
     const cats = ['TUTTE'].concat(Array.from(new Set(atleti.map((a) => a.categoria).filter(Boolean))));
 
     function renderAtletaRowHtml(a) {
@@ -458,6 +496,8 @@
       const ordAtl = ordiniByAtl[a.idAtleta] || [];
       const matSem = getMaterialeSemaforo(ordAtl);
       const pagSem = getPagamentoGlobaleSemaforo(a, ordAtl, []);
+      const comp = !isMister(ctx) ? getCompletezzaAtleta(a) : null;
+      const docAlert = !isMister(ctx) ? getDocIdAlert(a) : null;
       const fqLabel = a.categoriaFuoriQuota ? `Fuori Quota: ${a.categoriaFuoriQuota}` : (a.fuoriQuota ? 'Fuori Quota' : '');
       return `
         <div class="as-crow as-crow-stack" data-open-atl="${U.esc(a.idAtleta)}">
@@ -482,6 +522,8 @@
             <span class="as-sem ${tessSem.cls}"><span class="as-sem-dot"></span>${U.esc(tessSem.label)}</span>
             ${!isMister(ctx) ? `<span class="as-sem ${pagSem.cls}"><span class="as-sem-dot"></span>${U.esc(pagSem.label)}</span>` : ''}
             ${matSem ? `<span class="as-sem ${matSem.cls}"><span class="as-sem-dot"></span>${U.esc(matSem.label)}</span>` : ''}
+            ${comp ? `<span class="as-sem ${comp.cls}" title="${U.esc(comp.title)}">${comp.ok === 5 ? '✓' : '📋'} ${comp.ok}/${comp.tot}</span>` : ''}
+            ${docAlert ? `<span class="as-sem ${docAlert.cls}"><span class="as-sem-dot"></span>${U.esc(docAlert.label)}</span>` : ''}
           </div>
         </div>`;
     }
@@ -609,7 +651,7 @@
       provenienza: 'NUOVO ISCRITTO', enteTesseramento: 'FIGC/LND', matricolaFigc: '', numeroTessera: '',
       categoria: (ctx.categorie[0] || {}).categoria || 'PULCINI',
       statoTesseramento: 'DA_TESSERARE', telefono: '', email: '', tipoQuota: 'PRIMA_ISCRIZIONE',
-      borsaSolidaleAttiva: false, scontoFratelliManuale: false, scontoFratelliPerc: 50, scontoNote: '', note: '', genitoriContatti: [], scadenzaVisita: '', tipoVisita: 'NON AGONISTICA'
+      borsaSolidaleAttiva: false, scontoFratelliManuale: false, scontoFratelliPerc: 50, scontoNote: '', numeroMaglia: '', ruolo: '', fuoriQuota: false, categoriaFuoriQuota: '', tipoDocumento: '', numeroDocumento: '', scadenzaDocumento: '', note: '', genitoriContatti: [], scadenzaVisita: '', tipoVisita: 'NON AGONISTICA'
     };
     const g0 = (a.genitoriContatti || [])[0] || {
       idGenitore: '', cognome: '', nome: '', codiceFiscale: '', telefono: '', email: '',
@@ -681,6 +723,19 @@
               <div><label class="label-sm">CAP</label><input class="input input-sm" id="fCap" value="${U.esc(a.cap || '')}" maxlength="5" inputmode="numeric" placeholder="32030"></div>
               <div><label class="label-sm">Prov.</label><input class="input input-sm" id="fProvRes" value="${U.esc(a.provinciaResidenza || '')}" maxlength="2" placeholder="BL" style="text-transform:uppercase;"></div>
             </div>
+            <div>
+              <label class="label-sm">Documento d'identità (opz.)</label>
+              <select class="select select-sm" id="fTipoDoc">
+                <option value="" ${!a.tipoDocumento ? 'selected' : ''}>— Nessuno —</option>
+                <option value="CARTA IDENTITA" ${a.tipoDocumento === 'CARTA IDENTITA' ? 'selected' : ''}>Carta d'Identità</option>
+                <option value="PASSAPORTO" ${a.tipoDocumento === 'PASSAPORTO' ? 'selected' : ''}>Passaporto</option>
+                <option value="PATENTE" ${a.tipoDocumento === 'PATENTE' ? 'selected' : ''}>Patente</option>
+              </select>
+            </div>
+            <div class="grid cols-2" style="gap:8px;">
+              <div><label class="label-sm">N. Documento</label><input class="input input-sm" id="fNumDoc" value="${U.esc(a.numeroDocumento || '')}" placeholder="es. CA12345AB" style="text-transform:uppercase;"></div>
+              <div><label class="label-sm">Scadenza Doc.</label><input class="input input-sm" type="date" id="fScadDoc" value="${U.esc(a.scadenzaDocumento || '')}"></div>
+            </div>
           </div>
         </div>
 
@@ -730,6 +785,29 @@
             <div id="boxMatricola" class="${a.statoTesseramento === 'TESSERATO' ? '' : 'hidden'}" style="grid-column:1 / -1;">
               <label class="label-sm">Numero Matricola FIGC / Tessera AICS</label>
               <input class="input input-sm" id="fMatricola" value="${U.esc(a.matricolaFigc || a.numeroTessera || '')}" placeholder="es. 1234567">
+            </div>
+            <div>
+              <label class="label-sm">N. Maglia (per Distinta Gara)</label>
+              <input class="input input-sm" id="fMaglia" inputmode="numeric" maxlength="3" value="${U.esc(a.numeroMaglia || '')}" placeholder="es. 10">
+            </div>
+            <div>
+              <label class="label-sm">Ruolo (opz.)</label>
+              <select class="select select-sm" id="fRuolo">
+                ${['', 'PORTIERE', 'DIFENSORE', 'CENTROCAMPISTA', 'ATTACCANTE'].map((r) => `<option value="${r}" ${(a.ruolo || '') === r ? 'selected' : ''}>${r || '— Non indicato —'}</option>`).join('')}
+              </select>
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+              <label class="toggle-pill" style="width:100%;">
+                <input type="checkbox" id="fFuoriQuota" ${a.fuoriQuota ? 'checked' : ''}>
+                <span>Autorizzato Fuori Quota</span>
+              </label>
+            </div>
+            <div>
+              <label class="label-sm">Categoria Fuori Quota (opz.)</label>
+              <select class="select select-sm" id="fCatFq">
+                <option value="">— Nessuna —</option>
+                ${(ctx.categorie || []).map((c) => `<option value="${U.esc(c.categoria)}" ${c.categoria === (a.categoriaFuoriQuota || '') ? 'selected' : ''}>${U.esc(c.categoria)}</option>`).join('')}
+              </select>
             </div>
           </div>
           <div id="fFqBox" class="alert alert-info mt-8 hidden"></div>
@@ -1016,6 +1094,9 @@
         provinciaResidenza: U.$('fProvRes').value.trim().toUpperCase(),
         telefono: minor ? '' : U.$('fTel').value.trim(),
         email: minor ? '' : U.$('fEmail').value.trim(),
+        tipoDocumento: U.$('fTipoDoc').value,
+        numeroDocumento: U.$('fNumDoc').value.trim().toUpperCase(),
+        scadenzaDocumento: U.$('fScadDoc').value,
         note: U.$('fNote').value.trim(),
         genitori: genitoriArr,
         replaceGenitoriLinks: isEdit,
@@ -1025,6 +1106,10 @@
           enteTesseramento: U.$('fEnteTess').value,
           statoTesseramento: statoTess,
           numeroTessera: matVal,
+          numeroMaglia: U.$('fMaglia').value.trim(),
+          ruolo: U.$('fRuolo').value,
+          fuoriQuota: U.$('fFuoriQuota').checked,
+          categoriaFuoriQuota: U.$('fFuoriQuota').checked ? U.$('fCatFq').value : '',
           borsaSolidaleAttiva: U.$('fBorsa').checked,
           scontoFratelliManuale: U.$('fScontoManuale').checked,
           scontoFratelliPerc: U.$('fScontoManuale').checked
@@ -1099,6 +1184,8 @@
         ${!isMister(ctx) ? `<div class="sum-line"><span>Codice Fiscale</span><span class="mono">${U.esc(a.codiceFiscale || '—')}</span></div>` : ''}
         ${!isMister(ctx) && residenzaStr ? `<div class="sum-line"><span>Residenza</span><span>${U.esc(residenzaStr)}</span></div>` : ''}
         ${a.tagliaAbbigliamento ? `<div class="sum-line"><span>Taglia abbigliamento</span><span>${U.esc(a.tagliaAbbigliamento)}</span></div>` : ''}
+        ${(a.numeroMaglia || a.ruolo) ? `<div class="sum-line"><span>Maglia / Ruolo</span><span>${a.numeroMaglia ? '#' + U.esc(a.numeroMaglia) : '—'}${a.ruolo ? ' · ' + U.esc(a.ruolo) : ''}</span></div>` : ''}
+        ${!isMister(ctx) && (a.numeroDocumento || a.scadenzaDocumento) ? `<div class="sum-line"><span>Documento identità</span><span>${U.esc([a.tipoDocumento, a.numeroDocumento].filter(Boolean).join(' ') || 'Documento')}${a.scadenzaDocumento ? ' · scad. ' + U.fmtDataIta(a.scadenzaDocumento) : ''}</span></div>` : ''}
         <div class="sum-line"><span>Tesseramento (${U.esc(a.enteTesseramento || 'FIGC/LND')})</span>${U.badgeTessHtml(a.statoTesseramento)}</div>
         ${!isMister(ctx) && (a.matricolaFigc || a.numeroTessera) ? `<div class="sum-line"><span>Matricola / Tessera</span><span class="mono">${U.esc(a.matricolaFigc || a.numeroTessera)}</span></div>` : ''}
         ${minor ? (genitoriHtml || '<div class="sum-line"><span>Genitori</span><span class="muted">—</span></div>')
@@ -1373,12 +1460,23 @@
             <option value="AGONISTICA" ${a.tipoVisita === 'AGONISTICA' ? 'selected' : ''}>Agonistica</option>
           </select>
         </div>
-        <div><label class="label-sm">Data scadenza *</label><input type="date" class="input input-sm" id="vScad" value="${U.esc(a.scadenzaVisita || '')}"></div>
+        <div>
+          <label class="label-sm">Data scadenza *</label>
+          <input type="date" class="input input-sm" id="vScad" value="${U.esc(a.scadenzaVisita || '')}">
+          <div class="flex gap-8 mt-4" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="vPlus12Oggi" style="padding:3px 8px;font-size:11px;">+12 mesi da oggi</button>
+            ${a.scadenzaVisita ? `<button type="button" class="btn btn-secondary btn-sm" id="vPlus12Scad" style="padding:3px 8px;font-size:11px;">+12 mesi da scad.</button>` : ''}
+          </div>
+        </div>
       </div>
       <div class="mt-8"><label class="label-sm">Allegato certificato foto/PDF (opzionale, max 4 MB)</label><input type="file" class="input input-sm" id="vFile" accept="image/jpeg,image/png,image/webp,application/pdf"></div>
     `;
     const modal = U.openModal({ title: `Visita medica · ${a.nomeCompleto || (a.cognome + ' ' + a.nome)}`, bodyHtml, footerHtml: `<button type="button" class="btn btn-primary btn-sm" id="vSaveBtn">Salva visita</button>` });
     if (!modal) return;
+    const b12Oggi = U.$('vPlus12Oggi');
+    if (b12Oggi) b12Oggi.addEventListener('click', () => { U.$('vScad').value = addMonthsIso(U.todayIsoLocal(), 12); });
+    const b12Scad = U.$('vPlus12Scad');
+    if (b12Scad) b12Scad.addEventListener('click', () => { U.$('vScad').value = addMonthsIso(a.scadenzaVisita, 12); });
     U.$('vSaveBtn').addEventListener('click', async () => {
       const scad = U.$('vScad').value;
       if (!scad) { U.toast('Inserisci la data di scadenza.'); return; }
@@ -1427,9 +1525,13 @@
       }
     } catch (e) { root.innerHTML = `<div class="alert alert-err">${U.esc(e.message)}</div>`; return; }
 
-    const filter = { stato: 'TUTTE', sortBy: 'VISITA' };
+    const filter = { stato: (ctx.navOpts && ctx.navOpts.stato) || 'TUTTE', sortBy: 'VISITA' };
     function draw() {
-      let list = visite.filter((a) => filter.stato === 'TUTTE' || a.statoVisita === filter.stato);
+      let list = visite.filter((a) => {
+        if (filter.stato === 'TUTTE') return true;
+        if (filter.stato === 'PROBLEMI') return a.statoVisita === 'SCADUTA' || a.statoVisita === 'MANCANTE';
+        return a.statoVisita === filter.stato;
+      });
       list = sortAtletiList(list, filter.sortBy);
       root.innerHTML = `
         <div class="grid kpi-grid">
@@ -1447,7 +1549,7 @@
             </select>
           </div>
           <div class="as-fgrid">
-            ${[['TUTTE','Tutte',''],['SCADUTA','Scadute','vis-err'],['IN_SCADENZA','In scadenza','vis-warn'],['MANCANTE','Mancanti','vis-err'],['VALIDA','Valide','vis-ok']]
+            ${[['TUTTE','Tutte',''],['PROBLEMI','Scad. + Manc.','vis-err'],['SCADUTA','Scadute','vis-err'],['IN_SCADENZA','In scadenza','vis-warn'],['MANCANTE','Mancanti','vis-err'],['VALIDA','Valide','vis-ok']]
               .map(([k, l, vcls]) => `<button type="button" class="as-fpill ${vcls} ${filter.stato === k ? 'active' : ''}" data-vs="${k}"><span class="as-fdot"></span><span>${l}</span></button>`).join('')}
           </div>
         </div>
@@ -1499,8 +1601,156 @@
   }
 
   // =========================================================================
-  // VISTA 3: FAMIGLIE & GENITORI
+  // VISTA 3: FAMIGLIE & GENITORI (SCHEDA NUCLEO FAMILIARE + 730 PDF)
   // =========================================================================
+  function openNucleoFamiliareModal(g, ctx, onChanged) {
+    const figli = g.figli || [];
+    const figliAperti = figli.filter((f) => Number(f.residuoFamiglia || 0) > 0 && f.idIscrizione);
+    const totDov = Number(g.totaleDovuto || figli.reduce((s, f) => s + Number(f.importoDovutoFamiglia || 0), 0));
+    const totPag = Number(g.totalePagato || figli.reduce((s, f) => s + Number(f.importoPagato || 0), 0));
+    const totRes = Number(g.totaleResiduo !== undefined ? g.totaleResiduo : figli.reduce((s, f) => s + Number(f.residuoFamiglia || 0), 0));
+    const indStr = [g.indirizzo, g.cap, g.comune].filter(Boolean).join(' ');
+    const curYear = new Date().getFullYear();
+    const anniOpts = [curYear, curYear - 1, curYear - 2].map((y) => `<option value="${y}">${y}</option>`).join('');
+
+    const bodyHtml = `
+      <div class="sum-line"><span>Codice Fiscale</span><span class="mono">${U.esc(g.codiceFiscale || '—')}</span></div>
+      <div class="sum-line"><span>Contatti</span><span>${U.esc(g.telefono || '—')}${g.email ? ' · ' + U.esc(g.email) : ''}</span></div>
+      ${indStr ? `<div class="sum-line"><span>Indirizzo</span><span>${U.esc(indStr)}</span></div>` : ''}
+      <div class="sum-line"><span>Totale Nucleo (Dovuto / Pagato / Residuo)</span><span class="mono">${U.euro(totDov)} · <span style="color:var(--ok);">${U.euro(totPag)}</span> · <strong style="color:${totRes > 0 ? 'var(--warn)' : 'var(--ok)'};">${U.euro(totRes)}</strong></span></div>
+
+      <div class="form-section mt-12">
+        <div class="form-section-title">Figli collegati (${figli.length})</div>
+        ${figli.length === 0 ? '<div class="muted" style="font-size:12px;">Nessun atleta collegato.</div>' : figli.map((f) => `
+          <div class="row-item mt-8" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong>${U.esc(f.nomeCompleto)}</strong>
+              <span class="badge badge-orange" style="margin-left:4px;">${U.esc(f.categoria || '—')}</span>
+              ${f.scontoFratelliApplicato ? ' <span class="badge badge-ok">Sconto applicato</span>' : ''}
+              <div class="muted" style="font-size:11.5px;">Dovuto: ${U.euro(f.importoDovutoFamiglia || 0)} · Pagato: ${U.euro(f.importoPagato || 0)}</div>
+            </div>
+            <div class="mono">
+              ${Number(f.residuoFamiglia || 0) > 0 ? `<strong style="color:var(--warn);">Residuo ${U.euro(f.residuoFamiglia)}</strong>` : '<span class="badge badge-ok">Saldato</span>'}
+            </div>
+          </div>`).join('')}
+      </div>
+
+      ${canWrite(ctx) && figliAperti.length > 0 ? `
+      <div class="form-section mt-12">
+        <div class="form-section-title">Registra Pagamento Unico Famiglia (${figliAperti.length} ${figliAperti.length === 1 ? 'quota aperta' : 'quote aperte'} · ${U.euro(totRes)})</div>
+        <div class="grid cols-2">
+          <div><label class="label-sm">Data pagamento</label><input type="date" class="input input-sm" id="famPagData" value="${U.todayIsoLocal()}"></div>
+          <div><label class="label-sm">Metodo di pagamento</label>
+            <select class="select select-sm" id="famPagMet">
+              <option value="BONIFICO">Bonifico bancario</option>
+              <option value="POS">POS / Carta</option>
+              <option value="SATISPAY">Satispay</option>
+              <option value="ASSEGNO">Assegno</option>
+              <option value="CONTANTI">Contanti</option>
+            </select>
+          </div>
+        </div>
+        <div class="muted mt-4" style="font-size:11.5px;">Salda in un clic tutti i figli con residuo aperto generando una ricevuta PDF ufficiale intestata a <strong>${U.esc(g.nomeCompleto)}</strong> per ciascun atleta.</div>
+        <button type="button" class="btn btn-primary btn-sm mt-8" id="btnFamPagaTutto">Registra Saldo Completo Famiglia (${U.euro(totRes)})</button>
+        <div id="famPagOut" class="mt-8 hidden"></div>
+      </div>` : ''}
+
+      <div class="form-section mt-12">
+        <div class="form-section-title">📄 Riepilogo Fiscale Annuale (Mod. 730 / Redditi)</div>
+        <div class="flex gap-8" style="align-items:center;flex-wrap:wrap;">
+          <select class="select select-sm" id="fam730Anno" style="width:110px;">${anniOpts}</select>
+          <button type="button" class="btn btn-primary btn-sm" id="btnFamGen730">Genera PDF Riepilogo 730</button>
+        </div>
+        <div class="muted mt-4" style="font-size:11.5px;">Raccoglie in un unico PDF tutte le ricevute tracciabili detraibili (iscrizioni + erogazioni liberali) emesse nell'anno solare selezionato.</div>
+        <div id="fam730Out" class="mt-8 hidden"></div>
+      </div>
+    `;
+
+    const m = U.openModal({
+      title: `Nucleo Familiare · ${g.nomeCompleto}`,
+      subtitle: `${figli.length} ${figli.length === 1 ? 'figlio' : 'figli'} · ${g.idGenitore}`,
+      bodyHtml,
+      wide: true
+    });
+    if (!m) return;
+
+    const btnPaga = U.$('btnFamPagaTutto');
+    if (btnPaga) btnPaga.addEventListener('click', async () => {
+      if (ctx.mode !== 'LIVE') { U.toast('Disponibile solo in modalità LIVE.'); return; }
+      if (!confirm(`Registrare il saldo completo di ${U.euro(totRes)} per ${figliAperti.length} iscrizioni intestate a ${g.nomeCompleto}?`)) return;
+      btnPaga.disabled = true; btnPaga.textContent = 'Generazione ricevute...';
+      const dataPag = U.$('famPagData').value || U.todayIsoLocal();
+      const met = U.$('famPagMet').value;
+      const created = [];
+      let errLast = '';
+      for (const f of figliAperti) {
+        const res = await window.AS_API.callApi('pagamenti.registraSingolo', {
+          idAtleta: f.idAtleta,
+          idIscrizione: f.idIscrizione,
+          tipoRicevuta: 'ISCRIZIONE_SOCIETA',
+          dataPagamento: dataPag,
+          dataEmissione: dataPag,
+          importoPagato: Number(f.residuoFamiglia),
+          metodoPagamento: met,
+          intestatario: g.nomeCompleto,
+          cfIntestatario: g.codiceFiscale || '',
+          indirizzoIntestatario: indStr,
+          causale: `Quota iscrizione stagione ${ctx.stagioneAttiva || '2026/2027'} — ${f.nomeCompleto}`
+        }, { timeoutMs: 45000 });
+        if (res.ok && res.data) created.push({ nome: f.nomeCompleto, num: res.data.numeroRicevuta, url: res.data.linkPdf });
+        else errLast = res.error || 'Errore pagamento ' + f.nomeCompleto;
+      }
+      btnPaga.disabled = false;
+      const out = U.$('famPagOut');
+      if (created.length) {
+        btnPaga.classList.add('hidden');
+        out.className = 'alert alert-ok mt-8';
+        out.innerHTML = `<strong>Generate ${created.length} ricevute!</strong><div class="flex gap-8 mt-8" style="flex-wrap:wrap;">` +
+          created.map((c) => c.url ? `<a href="${U.esc(c.url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF ${U.esc(c.num)}</a>` : `<span>${U.esc(c.num)}</span>`).join('') +
+          `</div>${errLast ? `<div style="margin-top:6px;color:var(--err);">${U.esc(errLast)}</div>` : ''}`;
+        U.toast(`Saldate ${created.length} iscrizioni della famiglia!`);
+        if (onChanged) onChanged();
+      } else {
+        out.className = 'alert alert-err mt-8';
+        out.textContent = errLast || 'Nessuna ricevuta generata.';
+        btnPaga.textContent = `Registra Saldo Completo Famiglia (${U.euro(totRes)})`;
+      }
+    });
+
+    const btn730 = U.$('btnFamGen730');
+    if (btn730) btn730.addEventListener('click', async () => {
+      if (ctx.mode !== 'LIVE') { U.toast('Disponibile solo in modalità LIVE.'); return; }
+      const anno = U.$('fam730Anno').value;
+      btn730.disabled = true; btn730.textContent = 'Generazione PDF 730...';
+      const r = await window.AS_API.callApi('pagamenti.riepilogoFiscaleFamiglia', {
+        idGenitore: g.idGenitore,
+        cfIntestatario: g.codiceFiscale || '',
+        intestatario: g.nomeCompleto,
+        anno
+      }, { timeoutMs: 45000 });
+      btn730.disabled = false; btn730.textContent = 'Genera PDF Riepilogo 730';
+      const out = U.$('fam730Out');
+      if (!r.ok || !r.data) {
+        out.className = 'alert alert-warn mt-8';
+        out.textContent = r.error || 'Nessun dato trovato per l\'anno selezionato.';
+        return;
+      }
+      U.toast(r.message || 'Riepilogo 730 generato!');
+      out.className = 'alert alert-ok mt-8';
+      out.innerHTML = `
+        <div><strong>${U.esc(r.message)}</strong></div>
+        <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
+          ${r.data.linkPdf ? `<a href="${U.esc(r.data.linkPdf)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Apri PDF su Drive</a>` : ''}
+          ${r.data.htmlPreview ? `<button type="button" class="btn btn-secondary btn-sm" id="btnPrint730">Stampa / Salva</button>` : ''}
+        </div>`;
+      const bp = U.$('btnPrint730');
+      if (bp && r.data.htmlPreview) bp.addEventListener('click', () => {
+        const w = window.open('', '_blank');
+        if (w) { w.document.write(r.data.htmlPreview); w.document.close(); setTimeout(() => w.print(), 300); }
+      });
+    });
+  }
+
   async function renderGenitori(root, ctx) {
     let genitori = [];
     try { genitori = await fetchGenitori(ctx); }
@@ -1514,28 +1764,38 @@
         </div>
         <div class="table-wrap mt-12">
           <table class="data-table">
-            <thead><tr><th>Genitore / Tutore</th><th>Contatti</th><th>Figli collegati</th></tr></thead>
+            <thead><tr><th>Genitore / Tutore</th><th>Contatti</th><th>Figli &amp; Saldo Famiglia</th><th>Azione</th></tr></thead>
             <tbody>
               ${genitori.map((g) => {
                 const wa = U.makeWhatsAppUrl(g.telefono, `Ciao ${g.nome}, messaggio dalla segreteria ASD Arten Seren Calcio.`);
                 const nomi = (g.figli || []).map((f) => f.nomeCompleto).join(', ');
+                const resFam = Number(g.totaleResiduo || 0);
                 return `
                 <tr>
                   <td><strong>${U.esc(g.nomeCompleto)}</strong><div class="muted" style="font-size:11.5px;">${U.esc(g.codiceFiscale || '')}</div></td>
-                  <td>${U.esc(g.telefono || '—')} ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="btn-wa-icon" title="Apri WhatsApp" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:#25D366;color:#fff;text-decoration:none;vertical-align:middle;margin-left:4px;"><svg viewBox="0 0 32 32" width="15" height="15" fill="currentColor" style="display:block;" aria-hidden="true"><path d="M16.004 3.2c-7.06 0-12.8 5.74-12.8 12.8 0 2.256.59 4.458 1.71 6.398L3.1 28.9l6.678-1.752a12.75 12.75 0 0 0 6.226 1.616h.006c7.058 0 12.796-5.74 12.796-12.8 0-3.42-1.332-6.634-3.75-9.052A12.715 12.715 0 0 0 16.004 3.2zm0 23.384h-.004a10.6 10.6 0 0 1-5.404-1.48l-.388-.23-3.964 1.04 1.058-3.864-.252-.4a10.56 10.56 0 0 1-1.622-5.65c0-5.854 4.764-10.618 10.624-10.618 2.836 0 5.502 1.106 7.506 3.112a10.55 10.55 0 0 1 3.106 7.51c-.002 5.856-4.766 10.62-10.66 10.62zm5.822-7.952c-.318-.16-1.886-.93-2.178-1.036-.292-.106-.504-.16-.716.16-.212.318-.824 1.036-1.01 1.248-.186.212-.372.238-.69.08-.318-.16-1.344-.496-2.56-1.58-.946-.844-1.586-1.888-1.772-2.206-.186-.318-.02-.49.14-.648.144-.142.318-.372.478-.558.16-.186.212-.318.318-.53.106-.212.054-.398-.026-.558-.08-.16-.716-1.726-.982-2.364-.258-.622-.522-.538-.716-.548-.186-.01-.398-.012-.61-.012-.212 0-.558.08-.85.398-.292.318-1.116 1.09-1.116 2.656s1.142 3.08 1.302 3.292c.16.212 2.248 3.432 5.446 4.812.76.328 1.354.524 1.816.672.764.242 1.458.208 2.008.126.612-.092 1.886-.77 2.152-1.514.266-.744.266-1.382.186-1.514-.08-.132-.292-.212-.61-.372z"/></svg></a>` : ''}<div class="muted" style="font-size:11.5px;">${U.esc(g.email || '')}</div></td>
-                  <td>${(g.figliCount || 0) >= 2 ? `<span class="badge badge-orange">${g.figliCount} fratelli</span> ` : ''}${U.esc(nomi || '—')}</td>
+                  <td>${U.esc(g.telefono || '—')} ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="btn-wa-icon" title="Apri WhatsApp" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:#25D366;color:#fff;text-decoration:none;vertical-align:middle;margin-left:4px;">${WA_SVG_ICON}</a>` : ''}<div class="muted" style="font-size:11.5px;">${U.esc(g.email || '')}</div></td>
+                  <td>
+                    ${(g.figliCount || 0) >= 2 ? `<span class="badge badge-orange">${g.figliCount} fratelli</span> ` : ''}${U.esc(nomi || '—')}
+                    <div class="mono" style="font-size:11.5px;margin-top:3px;">${resFam > 0 ? `<strong style="color:var(--warn);">Residuo famiglia: ${U.euro(resFam)}</strong>` : '<span style="color:var(--ok);">Tutto saldato</span>'}</div>
+                  </td>
+                  <td><button type="button" class="btn btn-secondary btn-sm" data-open-fam="${U.esc(g.idGenitore)}">Scheda / 730</button></td>
                 </tr>`;
-              }).join('') || '<tr><td colspan="3" class="muted">Nessun genitore registrato.</td></tr>'}
+              }).join('') || '<tr><td colspan="4" class="muted">Nessun genitore registrato.</td></tr>'}
             </tbody>
           </table>
         </div>
       </div>
     `;
+    root.querySelectorAll('[data-open-fam]').forEach((b) => b.addEventListener('click', () => {
+      const g = genitori.find((x) => x.idGenitore === b.dataset.openFam);
+      if (g) openNucleoFamiliareModal(g, ctx, () => renderGenitori(root, ctx));
+    }));
     const bRec = U.$('btnRecalcFam');
     if (bRec) bRec.addEventListener('click', async () => {
       if (ctx.mode === 'LIVE') {
         const res = await window.AS_API.callApi('iscrizioni.recalcolaFamiglia', {});
         U.toast(res.ok ? (res.message || 'Quote famiglia ricalcolate.') : res.error);
+        if (res.ok) renderGenitori(root, ctx);
       } else {
         U.toast('Ricalcolo sconti fratelli simulato (anteprima locale).');
       }

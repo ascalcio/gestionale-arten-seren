@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.1.1 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.2.0 — Stadium Night Pro Edition)
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -411,7 +411,10 @@
   function addDaysIso(iso, days) {
     const d = new Date(iso + 'T00:00:00');
     d.setDate(d.getDate() + days);
-    return d.toISOString().slice(0, 10);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
   }
 
   async function renderAreaCampo(root, ctx) {
@@ -1074,13 +1077,17 @@
         ` : `
           <div class="card mt-12">
             <h3 class="card-title">Classifica Presenze Individuali</h3>
+            <div class="muted" style="font-size:11.5px;margin-bottom:8px;">Tocca un giocatore per vedere storico allenamenti, assenze/infortuni e minutaggio partite.</div>
             ${(st.classificaPresenze || []).length === 0 ? '<div class="muted">Registra almeno una seduta con appello.</div>' : st.classificaPresenze.map((g, idx) => `
-              <div class="f4-conv-card">
+              <div class="f4-conv-card" data-f4-player="${U.esc(g.idAtleta)}" style="cursor:pointer;">
                 <div>
                   <strong>${idx + 1}. ${U.esc(g.nome)}</strong>
                   <div class="muted" style="font-size:11.5px;">${g.presenti}/${g.totale} sedute · ${g.minuti}' accumulati</div>
                 </div>
-                <span class="badge ${g.percentuale >= 80 ? 'badge-ok' : (g.percentuale >= 65 ? 'badge-warn' : 'badge-err')}">${g.percentuale}%</span>
+                <div class="flex gap-8" style="align-items:center;">
+                  <span class="badge ${g.percentuale >= 80 ? 'badge-ok' : (g.percentuale >= 65 ? 'badge-warn' : 'badge-err')}">${g.percentuale}%</span>
+                  <span class="muted" style="font-weight:900;">›</span>
+                </div>
               </div>`).join('')}
           </div>
         `}
@@ -1117,6 +1124,69 @@
         const r = await window.AS_API.callApi('campo4.eliminaSeduta', { idScheda: b.dataset.f4Del });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { await loadStats(); drawBody(); }
+      }));
+      body.querySelectorAll('[data-f4-player]').forEach((el) => el.addEventListener('click', async () => {
+        const idA = el.dataset.f4Player;
+        if (!idA) return;
+        const m = U.openModal({
+          title: 'Scheda Presenze & Partite',
+          subtitle: 'Caricamento storico giocatore...',
+          bodyHtml: '<div class="muted">Caricamento dati...</div>',
+          wide: true
+        });
+        if (!m) return;
+        const r = await window.AS_API.callApi('campo4.storicoGiocatore', { idAtleta: idA });
+        if (!r.ok || !r.data) {
+          m.body.innerHTML = `<div class="alert alert-err">${U.esc(r.error || 'Impossibile caricare lo storico.')}</div>`;
+          return;
+        }
+        const pl = r.data.atleta || {};
+        const rep = r.data.riepilogo || {};
+        const seds = r.data.sedute || [];
+        const parts = r.data.partite || [];
+        m.body.innerHTML = `
+          <div style="margin-bottom:10px;">
+            <strong style="font-size:15px;">${U.esc(pl.nomeCompleto || '')}</strong>
+            <span class="badge badge-orange" style="margin-left:6px;">${U.esc(pl.categoria || '—')}</span>
+            ${pl.numeroMaglia ? `<span class="badge badge-muted" style="margin-left:4px;">#${U.esc(pl.numeroMaglia)}</span>` : ''}
+            ${pl.ruolo ? `<span class="badge badge-muted" style="margin-left:4px;">${U.esc(pl.ruolo)}</span>` : ''}
+          </div>
+          <div class="grid kpi-grid">
+            <div class="kpi"><div class="kpi-label">Presenze</div><div class="kpi-val" style="color:${rep.percPresenze >= 80 ? 'var(--ok)' : 'var(--warn)'};">${rep.percPresenze || 0}%</div><div class="kpi-sub">${rep.presenti || 0}/${rep.totaleSedute || 0} sedute</div></div>
+            <div class="kpi"><div class="kpi-label">Assenze</div><div class="kpi-val">${rep.assenze || 0}</div><div class="kpi-sub">Inf: ${rep.infortuni || 0} · Mal: ${rep.malattie || 0}</div></div>
+            <div class="kpi"><div class="kpi-label">Partite</div><div class="kpi-val orange">${rep.partiteGiocate || 0}</div><div class="kpi-sub">${rep.minutiPartite || 0}' tot (med ${rep.mediaMinutiPartita || 0}')</div></div>
+            <div class="kpi"><div class="kpi-label">Impegno gare</div><div class="kpi-val" style="font-size:17px;"><span style="color:#4ADE80;">+${rep.topCount || 0}</span> / <span style="color:#F87171;">−${rep.bassoCount || 0}</span></div><div class="kpi-sub">TOP / Meno</div></div>
+          </div>
+
+          <div class="form-section mt-12">
+            <div class="form-section-title">Ultimi Allenamenti (${seds.length})</div>
+            ${seds.length === 0 ? '<div class="muted" style="font-size:12px;">Nessuna presenza registrata.</div>' : seds.map((s) => `
+              <div class="f4-conv-card">
+                <div>
+                  <span class="badge badge-muted">${U.fmtDataIta(s.data)}</span>
+                  <strong style="margin-left:6px;font-size:12.5px;">${U.esc(s.categoria || '')}</strong>
+                  <span class="muted" style="font-size:11px;margin-left:4px;">${s.durataMin || 0}'</span>
+                </div>
+                <span class="badge ${s.stato === 'PRESENTE' ? 'badge-ok' : (s.motivo === 'INFORTUNATO' ? 'badge-err' : 'badge-warn')}">${s.stato === 'PRESENTE' ? 'PRESENTE' : ('ASSENTE' + (s.motivo ? ' · ' + U.esc(s.motivo) : ''))}</span>
+              </div>`).join('')}
+          </div>
+
+          <div class="form-section mt-12">
+            <div class="form-section-title">Partite Giocate (${parts.length})</div>
+            ${parts.length === 0 ? '<div class="muted" style="font-size:12px;">Nessuna presenza in partita registrata.</div>' : parts.map((p) => `
+              <div class="f4-conv-card">
+                <div>
+                  <span class="badge badge-orange">${U.fmtDataIta(p.data)}</span>
+                  <strong style="margin-left:6px;font-size:12.5px;">vs ${U.esc(p.avversario)}</strong>
+                  <span class="muted" style="font-size:11px;margin-left:4px;">(${U.esc(p.risultato)})</span>
+                </div>
+                <div class="flex gap-8" style="align-items:center;">
+                  <strong class="mono">${p.minutiTotali || 0}'</strong>
+                  <span class="badge ${p.impegno === 'TOP' ? 'badge-ok' : (p.impegno === 'BASSO' ? 'badge-err' : 'badge-muted')}">${p.impegno === 'TOP' ? 'TOP +' : (p.impegno === 'BASSO' ? 'MENO −' : 'OK')}</span>
+                </div>
+              </div>`).join('')}
+          </div>
+        `;
       }));
     }
 
@@ -1556,9 +1626,12 @@
         </div>
 
         <div class="card mt-12">
-          <div class="flex between" style="align-items:center;">
+          <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:6px;">
             <h3 class="card-title" style="margin:0;">Prenotazioni del ${U.fmtDataIta(S.campoData)}</h3>
-            <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4ReqSpazioBtn">${UI_ICONS.swap}<span>Chiedi spazio</span></button>
+            <div class="flex gap-8" style="flex-wrap:wrap;">
+              ${cd.prenotazioniGiorno.length ? `<button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4WaCampoGiornoBtn" style="border-color:#25D366;color:#4ADE80;">${UI_ICONS.whatsapp}<span>Programma</span></button>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4ReqSpazioBtn">${UI_ICONS.swap}<span>Chiedi spazio</span></button>
+            </div>
           </div>
           <div class="mt-8">
             ${cd.prenotazioniGiorno.length === 0 ? '<div class="muted" style="font-size:12.5px;">Campo libero per tutta la giornata.</div>' : cd.prenotazioniGiorno.map((p) => `
@@ -1748,6 +1821,17 @@
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { await loadCampo(); drawBody(); }
       }));
+
+      const btnWaG = U.$('f4WaCampoGiornoBtn');
+      if (btnWaG) btnWaG.addEventListener('click', () => {
+        let txt = `*PROGRAMMA CAMPO ${S.campoId} — ${U.fmtDataIta(S.campoData)}*\nASD Arten Seren Calcio\n\n`;
+        cd.prenotazioniGiorno.forEach((p) => {
+          txt += `• ${p.oraInizio}-${p.oraFine} · *${p.categoria}* (${p.tipoAttivita}) — Settori: ${p.blocchi.join(',')}${p.nomeMister ? ' [' + p.nomeMister + ']' : ''}\n`;
+        });
+        const url = 'https://wa.me/?text=' + encodeURIComponent(txt);
+        if (/Android|iPhone|iPad|iPod/i.test(navigator.userAgent || '')) window.location.href = url;
+        else window.open(url, '_blank', 'noopener');
+      });
 
       U.$('f4ReqSpazioBtn').addEventListener('click', () => {
         const msg = prompt('Messaggio per i colleghi mister (es. "Mi servirebbero i settori 1-4 dalle 18:00 alle 19:00"):');

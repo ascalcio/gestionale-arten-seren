@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v5.1.0-fase3.6)
+ * ASD Arten Seren Calcio (v5.2.0-fase3.7)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -400,6 +400,59 @@
     }));
   }
 
+  function openChecklistKitModal(ord, ctx, onSaved) {
+    const items = Array.isArray(ord.articoliInclusi) ? ord.articoliInclusi : [];
+    if (!items.length) { U.toast('Questo articolo non ha una lista pezzi interna.'); return; }
+    const doneSet = new Set((ord.pezziConsegnati || []).map((x) => String(x).toUpperCase()));
+
+    const bodyHtml = `
+      <div class="flex between mb-12" style="align-items:center;flex-wrap:wrap;gap:8px;">
+        <span class="muted" style="font-size:12px;">Spunta i capi già consegnati a <strong>${U.esc(ord.nomeAtleta)}</strong></span>
+        <button type="button" class="btn btn-secondary btn-sm" id="chkAllKitBtn">Seleziona tutti (${items.length})</button>
+      </div>
+      <div class="grid" style="gap:7px;" id="chkKitList">
+        ${items.map((nome, idx) => `
+          <label class="toggle-pill" style="width:100%;justify-content:flex-start;padding:9px 12px;">
+            <input type="checkbox" class="chk-kit-item" value="${U.esc(nome)}" ${doneSet.has(String(nome).toUpperCase()) ? 'checked' : ''}>
+            <span style="font-weight:700;">${idx + 1}. ${U.esc(nome)}</span>
+          </label>`).join('')}
+      </div>
+      <div class="mt-12">
+        <label class="toggle-pill" style="width:100%;">
+          <input type="checkbox" id="chkCloseOrd" checked>
+          <span>Se tutti i pezzi sono spuntati, imposta automaticamente l'ordine su <strong>CONSEGNATO</strong></span>
+        </label>
+      </div>
+    `;
+
+    const m = U.openModal({
+      title: `Checklist Kit · ${ord.nomeAtleta}`,
+      subtitle: `${ord.descrizione} · Taglia ${ord.taglie || '—'}`,
+      bodyHtml,
+      footerHtml: '<button type="button" class="btn btn-secondary btn-sm" id="chkCancelBtn">Chiudi</button><button type="button" class="btn btn-primary btn-sm" id="chkSaveBtn">Salva Checklist</button>'
+    });
+    if (!m) return;
+
+    U.$('chkCancelBtn').addEventListener('click', m.close);
+    U.$('chkAllKitBtn').addEventListener('click', () => {
+      m.body.querySelectorAll('.chk-kit-item').forEach((c) => { c.checked = true; });
+    });
+    U.$('chkSaveBtn').addEventListener('click', async () => {
+      const checked = Array.from(m.body.querySelectorAll('.chk-kit-item:checked')).map((c) => c.value);
+      const allDone = checked.length === items.length && U.$('chkCloseOrd').checked;
+      const btn = U.$('chkSaveBtn');
+      btn.disabled = true; btn.textContent = 'Salvataggio...';
+      const r = await window.AS_API.callApi('ordiniMateriale.updateChecklist', {
+        idOrdine: ord.idOrdine,
+        pezziConsegnati: checked,
+        segnaConsegnato: allDone
+      });
+      btn.disabled = false; btn.textContent = 'Salva Checklist';
+      U.toast(r.ok ? r.message : r.error);
+      if (r.ok) { m.close(); if (onSaved) onSaved(); }
+    });
+  }
+
   // =========================================================================
   // VISTA: ABBIGLIAMENTO / MATERIALE (SOCI + ESTERNI) & LISTINO
   // =========================================================================
@@ -420,11 +473,12 @@
     }
 
     let tab = 'ordini';
-    let filtroOrd = 'TUTTI';
+    let filtroOrd = (ctx.navOpts && ctx.navOpts.filtroOrd) || 'TUTTI';
 
     function draw() {
       const daCons = ordini.filter((o) => o.statoOrdine !== 'CONSEGNATO' && o.statoOrdine !== 'ANNULLATO').length;
       const daPag = ordini.filter((o) => o.residuoFamiglia > 0 && o.statoOrdine !== 'ANNULLATO').length;
+      const inStampa = ordini.filter((o) => o.statoOrdine === 'IN_STAMPA').length;
 
       root.innerHTML = `
         <div class="subtabs">
@@ -439,6 +493,7 @@
       if (tab === 'ordini') {
         const filtrati = ordini.filter((o) => {
           if (filtroOrd === 'DA_CONSEGNARE') return o.statoOrdine !== 'CONSEGNATO' && o.statoOrdine !== 'ANNULLATO';
+          if (filtroOrd === 'IN_STAMPA') return o.statoOrdine === 'IN_STAMPA';
           if (filtroOrd === 'DA_PAGARE') return o.residuoFamiglia > 0 && o.statoOrdine !== 'ANNULLATO';
           if (filtroOrd === 'CONSEGNATI') return o.statoOrdine === 'CONSEGNATO';
           if (filtroOrd === 'ESTERNI') return o.isEsterno;
@@ -455,7 +510,7 @@
               <button type="button" class="btn btn-primary btn-sm" id="btnNewOrdine">+ Nuovo Ordine</button>
             </div>
             <div class="chip-row mt-8">
-              ${[['TUTTI','Tutti'],['DA_CONSEGNARE',`Da consegnare (${daCons})`],['DA_PAGARE',`Da pagare (${daPag})`],['CONSEGNATI','Consegnati'],['ESTERNI','Esterni']]
+              ${[['TUTTI','Tutti'],['DA_CONSEGNARE',`Da consegnare (${daCons})`],['IN_STAMPA',`In stampa (${inStampa})`],['DA_PAGARE',`Da pagare (${daPag})`],['CONSEGNATI','Consegnati'],['ESTERNI','Esterni']]
                 .map(([k, l]) => `<button type="button" class="chip ${filtroOrd === k ? 'active' : ''}" data-fo="${k}">${l}</button>`).join('')}
             </div>
             <div class="table-wrap mt-12">
@@ -469,10 +524,16 @@
                         ${o.isEsterno ? ' <span class="badge badge-muted">Esterno</span>' : ''}
                         <div class="muted" style="font-size:11px;">${U.esc(o.isEsterno ? (o.telefono || 'Acquirente esterno') : o.categoria)} · ${U.fmtDataIta(o.dataOrdine)}</div>
                       </td>
-                      <td>${U.esc(o.descrizione)} (x${o.quantita})<div class="muted" style="font-size:11px;">Taglia: ${U.esc(o.taglie || '—')}</div></td>
+                      <td>
+                        ${U.esc(o.descrizione)} (x${o.quantita})
+                        <div class="muted" style="font-size:11px;">Taglia: ${U.esc(o.taglie || '—')}</div>
+                        ${Array.isArray(o.articoliInclusi) && o.articoliInclusi.length > 0 && o.statoOrdine !== 'ANNULLATO'
+                          ? `<button type="button" class="btn btn-secondary btn-sm mt-4" data-chk-ord="${U.esc(o.idOrdine)}" style="padding:2px 7px;font-size:10.5px;">📦 ${(o.pezziConsegnati || []).length}/${o.articoliInclusi.length} pezzi Kit</button>`
+                          : ''}
+                      </td>
                       <td>
                         <select class="select select-sm" data-stato-ord="${U.esc(o.idOrdine)}" style="min-width:130px;">
-                          ${['RICHIESTO','ORDINATO','ARRIVATO','CONSEGNATO','ANNULLATO'].map((s) => `<option value="${s}" ${o.statoOrdine === s ? 'selected' : ''}>${s}</option>`).join('')}
+                          ${[['RICHIESTO','RICHIESTO'],['ORDINATO','ORDINATO'],['ARRIVATO','ARRIVATO'],['IN_STAMPA','IN STAMPA / PERS.'],['CONSEGNATO','CONSEGNATO'],['ANNULLATO','ANNULLATO']].map(([s, lbl]) => `<option value="${s}" ${o.statoOrdine === s ? 'selected' : ''}>${lbl}</option>`).join('')}
                         </select>
                       </td>
                       <td class="mono">
@@ -618,8 +679,14 @@
 
         pane.querySelectorAll('[data-stato-ord]').forEach((sel) => sel.addEventListener('change', async () => {
           if (ctx.mode !== 'LIVE') return;
+          const ord = ordini.find((x) => x.idOrdine === sel.dataset.statoOrd);
+          const prev = ord ? ord.statoOrdine : '';
           const r = await window.AS_API.callApi('ordiniMateriale.updateStato', { idOrdine: sel.dataset.statoOrd, statoOrdine: sel.value });
           U.toast(r.ok ? r.message : r.error);
+          if (ord) {
+            if (r.ok) { ord.statoOrdine = sel.value; draw(); }
+            else { sel.value = prev; }
+          }
         }));
 
         pane.querySelectorAll('[data-pag-ord]').forEach((b) => b.addEventListener('click', () => {
@@ -637,6 +704,11 @@
           const ord = ordini.find((x) => x.idOrdine === b.dataset.ricOrd);
           if (!ord) return;
           openSchedaRicevuteOrdineModal(ord, ctx, () => renderMateriale(root, ctx));
+        }));
+        pane.querySelectorAll('[data-chk-ord]').forEach((b) => b.addEventListener('click', () => {
+          const ord = ordini.find((x) => x.idOrdine === b.dataset.chkOrd);
+          if (!ord) return;
+          openChecklistKitModal(ord, ctx, () => renderMateriale(root, ctx));
         }));
       } else {
         pane.innerHTML = `
@@ -850,8 +922,23 @@
             <div class="kpi"><div class="kpi-label">Incassato stagione</div><div class="kpi-val" style="color:var(--ok);font-size:21px;">${U.euro(t.entrateTotali)}</div><div class="kpi-sub">Uscite: ${U.euro(t.usciteTotali)}</div></div>
             <div class="kpi"><div class="kpi-label">Saldo Tesoreria</div><div class="kpi-val orange" style="font-size:21px;">${U.euro(t.saldoTesoreria)}</div><div class="kpi-sub">Quote + Kit + Sponsor + Donazioni</div></div>
             <div class="kpi"><div class="kpi-label">Da incassare</div><div class="kpi-val" style="color:var(--warn);font-size:21px;">${U.euro(t.residuoTotale)}</div><div class="kpi-sub">Iscr: ${U.euro(t.residuoIscrizioni)} · Kit: ${U.euro(t.residuoMateriale)}</div></div>
-            <div class="kpi"><div class="kpi-label">Borse Solidali</div><div class="kpi-val" style="font-size:21px;">${U.euro(t.borseSolidaliErogate)}</div><div class="kpi-sub">Iscrizioni + materiale coperti</div></div>
+            <div class="kpi"><div class="kpi-label">Borse Solidali</div><div class="kpi-val" style="font-size:21px;">${U.euro(t.borseSolidaliErogate)}</div><div class="kpi-sub">${Number(t.borsaSolidaleBudget || 0) > 0 ? (`Disponibili: ${U.euro(t.borsaSolidaleResiduo || 0)} su ${U.euro(t.borsaSolidaleBudget)}`) : 'Imposta budget in Sistema'}</div></div>
           </div>
+
+          ${Number(t.borsaSolidaleBudget || 0) > 0 ? (() => {
+            const pctB = Math.min(100, Math.round(((t.borseSolidaliErogate || 0) / t.borsaSolidaleBudget) * 100));
+            return `
+            <div class="card mt-12">
+              <div class="flex between" style="align-items:center;font-size:12.5px;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+                <strong>Fondo Borsa Solidale (Stagione)</strong>
+                <span class="mono">Erogato: <strong style="color:var(--orange);">${U.euro(t.borseSolidaliErogate)}</strong> / Budget: <strong>${U.euro(t.borsaSolidaleBudget)}</strong> · Residuo: <strong style="color:var(--ok);">${U.euro(t.borsaSolidaleResiduo)}</strong> (${pctB}%)</span>
+              </div>
+              <div style="height:10px;background:var(--bg-input);border-radius:999px;overflow:hidden;">
+                <div style="height:100%;width:${pctB}%;background:${pctB >= 90 ? 'var(--err)' : 'var(--orange)'};border-radius:999px;"></div>
+              </div>
+            </div>`;
+          })() : ''}
+          <div class="muted mt-8" style="font-size:11.5px;">I totali e i grafici sono calcolati <strong>al netto delle ricevute stornate</strong>.</div>
 
           <div class="grid cols-2 mt-12">
             ${renderBarBreakdown('Dove incassiamo di più (per fonte)', fonteItems)}
@@ -1140,7 +1227,7 @@
       if (pRes && pRes.ok && pRes.data) pagamentiAll = (pRes.data.pagamenti || []).filter((p) => p.stato !== 'ANNULLATO');
     }
 
-    let filtro = 'DA_PAGARE';
+    let filtro = (ctx.navOpts && ctx.navOpts.filtro) || 'DA_PAGARE';
     let sortBy = 'RESIDUO';
     let qSearch = '';
 

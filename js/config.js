@@ -1,5 +1,5 @@
 /**
- * Configurazione endpoint Frontend PWA (Fase 2 — v2.1.0).
+ * Configurazione endpoint Frontend PWA (v5.2.0).
  * IMPORTANTE: se stai aggiornando dalla Fase 1 e hai già incollato il tuo URL /exec,
  * NON sovrascrivere API_URL con la stringa vuota: mantieni il tuo URL e aggiorna solo APP_VERSION.
  *
@@ -8,7 +8,7 @@
  */
 window.APP_CONFIG = {
   API_URL: 'https://script.google.com/macros/s/AKfycbzKB61BSTvWrNnRiLcPhihpW7-9NNnockKni7qyNze13otZ7PQS2z4Uv2jc3olLzRRO/exec',
-  APP_VERSION: '2.4.0-fase3.6',
+  APP_VERSION: '5.2.0',
   SOCIETA_NOME: 'ASD ARTEN SEREN CALCIO',
   STAGIONE_DEFAULT: '2026/2027'
 };

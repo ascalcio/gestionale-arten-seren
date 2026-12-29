@@ -1,5 +1,5 @@
 /* Service Worker — cache della sola shell statica (mai cache delle API con dati sensibili). */
-const CACHE_NAME = 'arten-seren-shell-v2.4.0';
+const CACHE_NAME = 'arten-seren-shell-v5.2.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -10,7 +10,11 @@ const APP_SHELL = [
   './js/utils.js',
   './js/fase2.js',
   './js/fase3.js',
+  './js/fase4.js',
+  './js/fase5.js',
   './js/app.js',
+  './js/dashboardPro.js',
+  './js/stadiumNightUI.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -47,6 +51,9 @@ self.addEventListener('fetch', (event) => {
         }
         return res;
       })
-      .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
+      .catch(() =>
+        caches.match(req, { ignoreSearch: true })
+          .then((cached) => cached || caches.match('./index.html'))
+      )
   );
 });

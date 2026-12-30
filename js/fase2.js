@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.2.0-fase2)
+ * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.2.2-fase2)
  * ASD Arten Seren Calcio: Anagrafiche, Iscrizioni, Visite Mediche, Famiglie & Documenti Drive privati.
  * Aggiornamento v2.1.2:
  *  - Cittadinanza e Nazione di nascita (con supporto estero EE).
@@ -528,11 +528,54 @@
         </div>`;
     }
 
-    function draw() {
-      const q = filterState.q.trim().toLowerCase();
-      const hideEco = isMister(ctx);
-      const nUrgenze = atleti.filter((a) => hasAtletaUrgenza(a, hideEco)).length;
+    const hideEco = isMister(ctx);
+    const nUrgenze = atleti.filter((a) => hasAtletaUrgenza(a, hideEco)).length;
+    const nVal = atleti.filter((a) => a.statoVisita === 'VALIDA').length;
+    const nAtt = atleti.filter((a) => a.statoVisita === 'IN_SCADENZA' || a.statoVisita === 'SCADUTA').length;
+    const nDaTess = atleti.filter((a) => a.statoTesseramento === 'DA_TESSERARE' || a.statoTesseramento === 'IN_CORSO').length;
 
+    root.innerHTML = `
+      <div class="grid kpi-grid">
+        <div class="kpi"><div class="kpi-label">Atleti</div><div class="kpi-val" id="atlKpiCount">${atleti.length}</div><div class="kpi-sub">su ${atleti.length} totali</div></div>
+        <div class="kpi"><div class="kpi-label">Da tesserare</div><div class="kpi-val orange">${nDaTess}</div><div class="kpi-sub">FIGC / AICS in attesa</div></div>
+        <div class="kpi"><div class="kpi-label">Visite valide</div><div class="kpi-val" style="color:var(--ok);">${nVal}</div><div class="kpi-sub">Idoneità attiva</div></div>
+        <div class="kpi"><div class="kpi-label">Visite attenzione</div><div class="kpi-val" style="color:var(--warn);">${nAtt}</div><div class="kpi-sub">Scadute o in scad.</div></div>
+      </div>
+
+      <div class="card mt-12">
+        <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
+          <input type="search" id="atlSearch" class="input" style="max-width:340px;" autocomplete="off" placeholder="Cerca cognome, nome, categoria, matricola..." value="${U.esc(filterState.q)}">
+          ${canWrite(ctx) ? `<button type="button" class="btn btn-primary btn-sm" id="btnNewAtleta">+ Nuova Iscrizione</button>` : ''}
+        </div>
+        <div class="as-toolbar-row">
+          <button type="button" class="chip chip-urgent ${filterState.onlyUrgent ? 'active' : ''}" id="btnOnlyUrgent">🔴 Solo problemi (${nUrgenze})</button>
+          <button type="button" class="chip ${filterState.groupByCat ? 'active' : ''}" id="btnGroupCat">📂 Per squadra</button>
+          <select id="atlSortSel" class="as-sort-sel" aria-label="Ordina atleti">
+            <option value="NOME" ${filterState.sortBy === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
+            <option value="VISITA" ${filterState.sortBy === 'VISITA' ? 'selected' : ''}>Ordina: Scadenza visita</option>
+            ${!hideEco ? `<option value="RESIDUO" ${filterState.sortBy === 'RESIDUO' ? 'selected' : ''}>Ordina: Residuo €</option>` : ''}
+          </select>
+        </div>
+        <div class="mt-8">
+          <div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Filtra categoria</div>
+          <div class="as-fgrid">
+            ${cats.map((c) => `<button type="button" class="as-fpill ${filterState.cat === c ? 'active' : ''}" data-f-cat="${U.esc(c)}"><span class="as-fdot"></span><span>${U.esc(c)}</span></button>`).join('')}
+          </div>
+        </div>
+        <div class="mt-8">
+          <div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Stato visita medica</div>
+          <div class="as-fgrid">
+            ${[['TUTTE','Tutte visite',''],['VALIDA','Valide','vis-ok'],['IN_SCADENZA','In scadenza','vis-warn'],['SCADUTA','Scadute','vis-err'],['MANCANTE','Mancanti','vis-err']]
+              .map(([k, lbl, vcls]) => `<button type="button" class="as-fpill ${vcls} ${filterState.vis === k ? 'active' : ''}" data-f-vis="${k}"><span class="as-fdot"></span><span>${lbl}</span></button>`).join('')}
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-12" style="padding:10px;" id="atlListCard"></div>
+    `;
+
+    function updateAtletiList() {
+      const q = filterState.q.trim().toLowerCase();
       let filtrati = atleti.filter((a) => {
         if (filterState.onlyUrgent && !hasAtletaUrgenza(a, hideEco)) return false;
         if (filterState.cat !== 'TUTTE' && a.categoria !== filterState.cat) return false;
@@ -545,10 +588,17 @@
       });
       filtrati = sortAtletiList(filtrati, filterState.sortBy);
 
-      const nVal = atleti.filter((a) => a.statoVisita === 'VALIDA').length;
-      const nAtt = atleti.filter((a) => a.statoVisita === 'IN_SCADENZA' || a.statoVisita === 'SCADUTA').length;
-      const nDaTess = atleti.filter((a) => a.statoTesseramento === 'DA_TESSERARE' || a.statoTesseramento === 'IN_CORSO').length;
+      const kpiCnt = U.$('atlKpiCount');
+      if (kpiCnt) kpiCnt.textContent = String(filtrati.length);
+      const bUrg = U.$('btnOnlyUrgent');
+      if (bUrg) bUrg.classList.toggle('active', filterState.onlyUrgent);
+      const bGrp = U.$('btnGroupCat');
+      if (bGrp) bGrp.classList.toggle('active', filterState.groupByCat);
+      root.querySelectorAll('[data-f-cat]').forEach((b) => b.classList.toggle('active', b.dataset.fCat === filterState.cat));
+      root.querySelectorAll('[data-f-vis]').forEach((b) => b.classList.toggle('active', b.dataset.fVis === filterState.vis));
 
+      const listCard = U.$('atlListCard');
+      if (!listCard) return;
       let listHtml = '<div class="muted">Nessun atleta trovato.</div>';
       if (filtrati.length > 0) {
         if (filterState.groupByCat) {
@@ -573,57 +623,9 @@
           listHtml = `<div class="as-clist">${filtrati.map(renderAtletaRowHtml).join('')}</div>`;
         }
       }
+      listCard.innerHTML = listHtml;
 
-      root.innerHTML = `
-        <div class="grid kpi-grid">
-          <div class="kpi"><div class="kpi-label">Atleti</div><div class="kpi-val">${filtrati.length}</div><div class="kpi-sub">su ${atleti.length} totali</div></div>
-          <div class="kpi"><div class="kpi-label">Da tesserare</div><div class="kpi-val orange">${nDaTess}</div><div class="kpi-sub">FIGC / AICS in attesa</div></div>
-          <div class="kpi"><div class="kpi-label">Visite valide</div><div class="kpi-val" style="color:var(--ok);">${nVal}</div><div class="kpi-sub">Idoneità attiva</div></div>
-          <div class="kpi"><div class="kpi-label">Visite attenzione</div><div class="kpi-val" style="color:var(--warn);">${nAtt}</div><div class="kpi-sub">Scadute o in scad.</div></div>
-        </div>
-
-        <div class="card mt-12">
-          <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
-            <input type="search" id="atlSearch" class="input" style="max-width:340px;" placeholder="Cerca cognome, nome, categoria, matricola..." value="${U.esc(filterState.q)}">
-            ${canWrite(ctx) ? `<button type="button" class="btn btn-primary btn-sm" id="btnNewAtleta">+ Nuova Iscrizione</button>` : ''}
-          </div>
-          <div class="as-toolbar-row">
-            <button type="button" class="chip chip-urgent ${filterState.onlyUrgent ? 'active' : ''}" id="btnOnlyUrgent">🔴 Solo problemi (${nUrgenze})</button>
-            <button type="button" class="chip ${filterState.groupByCat ? 'active' : ''}" id="btnGroupCat">📂 Per squadra</button>
-            <select id="atlSortSel" class="as-sort-sel" aria-label="Ordina atleti">
-              <option value="NOME" ${filterState.sortBy === 'NOME' ? 'selected' : ''}>Ordina: A–Z</option>
-              <option value="VISITA" ${filterState.sortBy === 'VISITA' ? 'selected' : ''}>Ordina: Scadenza visita</option>
-              ${!hideEco ? `<option value="RESIDUO" ${filterState.sortBy === 'RESIDUO' ? 'selected' : ''}>Ordina: Residuo €</option>` : ''}
-            </select>
-          </div>
-          <div class="mt-8">
-            <div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Filtra categoria</div>
-            <div class="as-fgrid">
-              ${cats.map((c) => `<button type="button" class="as-fpill ${filterState.cat === c ? 'active' : ''}" data-f-cat="${U.esc(c)}"><span class="as-fdot"></span><span>${U.esc(c)}</span></button>`).join('')}
-            </div>
-          </div>
-          <div class="mt-8">
-            <div class="muted" style="font-size:10.5px;font-weight:700;text-transform:uppercase;margin-bottom:5px;">Stato visita medica</div>
-            <div class="as-fgrid">
-              ${[['TUTTE','Tutte visite',''],['VALIDA','Valide','vis-ok'],['IN_SCADENZA','In scadenza','vis-warn'],['SCADUTA','Scadute','vis-err'],['MANCANTE','Mancanti','vis-err']]
-                .map(([k, lbl, vcls]) => `<button type="button" class="as-fpill ${vcls} ${filterState.vis === k ? 'active' : ''}" data-f-vis="${k}"><span class="as-fdot"></span><span>${lbl}</span></button>`).join('')}
-            </div>
-          </div>
-        </div>
-
-        <div class="card mt-12" style="padding:10px;">
-          ${listHtml}
-        </div>
-      `;
-
-      const inp = U.$('atlSearch');
-      inp.addEventListener('input', () => { filterState.q = inp.value; draw(); });
-      U.$('btnOnlyUrgent').addEventListener('click', () => { filterState.onlyUrgent = !filterState.onlyUrgent; draw(); });
-      U.$('btnGroupCat').addEventListener('click', () => { filterState.groupByCat = !filterState.groupByCat; draw(); });
-      U.$('atlSortSel').addEventListener('change', () => { filterState.sortBy = U.$('atlSortSel').value; draw(); });
-      root.querySelectorAll('[data-f-cat]').forEach((b) => b.addEventListener('click', () => { filterState.cat = b.dataset.fCat; draw(); }));
-      root.querySelectorAll('[data-f-vis]').forEach((b) => b.addEventListener('click', () => { filterState.vis = b.dataset.fVis; draw(); }));
-      root.querySelectorAll('[data-open-atl]').forEach((rowEl) => rowEl.addEventListener('click', async (e) => {
+      listCard.querySelectorAll('[data-open-atl]').forEach((rowEl) => rowEl.addEventListener('click', async (e) => {
         if (e.target && e.target.closest('a, button, .as-action-btns, .as-wa-btn, .as-call-btn')) return;
         const a = atleti.find((x) => x.idAtleta === rowEl.dataset.openAtl);
         if (!a) return;
@@ -634,11 +636,19 @@
           rowEl.classList.remove('as-row-loading');
         }
       }));
-      const btnNew = U.$('btnNewAtleta');
-      if (btnNew) btnNew.addEventListener('click', () => openIscrizioneModal(null, ctx, () => renderAtleti(root, ctx)));
     }
 
-    draw();
+    const inp = U.$('atlSearch');
+    inp.addEventListener('input', () => { filterState.q = inp.value; updateAtletiList(); });
+    U.$('btnOnlyUrgent').addEventListener('click', () => { filterState.onlyUrgent = !filterState.onlyUrgent; updateAtletiList(); });
+    U.$('btnGroupCat').addEventListener('click', () => { filterState.groupByCat = !filterState.groupByCat; updateAtletiList(); });
+    U.$('atlSortSel').addEventListener('change', () => { filterState.sortBy = U.$('atlSortSel').value; updateAtletiList(); });
+    root.querySelectorAll('[data-f-cat]').forEach((b) => b.addEventListener('click', () => { filterState.cat = b.dataset.fCat; updateAtletiList(); }));
+    root.querySelectorAll('[data-f-vis]').forEach((b) => b.addEventListener('click', () => { filterState.vis = b.dataset.fVis; updateAtletiList(); }));
+    const btnNew = U.$('btnNewAtleta');
+    if (btnNew) btnNew.addEventListener('click', () => openIscrizioneModal(null, ctx, () => renderAtleti(root, ctx)));
+
+    updateAtletiList();
   }
 
   // ---- Modale Iscrizione completa (collegata a atleti.save) ----
@@ -1410,15 +1420,33 @@
     const bPag = U.$('btnRegPagAtl');
     if (bPag && window.AS_FASE3) bPag.addEventListener('click', () => {
       modal.close();
-      const gRef = (a.genitoriContatti || [])[0];
-      const indGen = gRef && gRef.indirizzo ? [gRef.indirizzo, gRef.cap, gRef.comune].filter(Boolean).join(' ') : residenzaStr;
+      const genList = (a.genitoriContatti || []).map((g) => ({
+        idGenitore: g.idGenitore || '',
+        nomeCompleto: g.nomeCompleto || `${g.cognome || ''} ${g.nome || ''}`.trim(),
+        parentela: g.parentela || 'GENITORE',
+        codiceFiscale: g.codiceFiscale || '',
+        indirizzoCompleto: g.indirizzo ? [g.indirizzo, g.cap, g.comune].filter(Boolean).join(' ') : residenzaStr,
+        telefono: g.telefono || '',
+        email: g.email || '',
+        isReferente: Boolean(g.isReferente)
+      }));
+      const gRef = genList[0] || null;
       window.AS_FASE3.openRegistraPagamentoModal({
         idAtleta: a.idAtleta, idIscrizione: a.idIscrizione, nomeAtleta: a.nomeCompleto,
         importoSuggerito: a.residuoFamiglia > 0 ? a.residuoFamiglia : a.importoDovutoFamiglia,
         intestatario: minor && gRef ? gRef.nomeCompleto : a.nomeCompleto,
         cfIntestatario: minor && gRef ? gRef.codiceFiscale : a.codiceFiscale,
-        indirizzoIntestatario: minor ? indGen : residenzaStr,
-        email: minor && gRef ? gRef.email : a.email
+        indirizzoIntestatario: minor && gRef ? gRef.indirizzoCompleto : residenzaStr,
+        email: minor && gRef ? gRef.email : a.email,
+        genitori: genList,
+        atletaDati: {
+          nomeCompleto: a.nomeCompleto,
+          codiceFiscale: a.codiceFiscale || '',
+          indirizzoCompleto: residenzaStr,
+          email: a.email || '',
+          telefono: a.telefono || '',
+          minorenne: minor
+        }
       }, ctx, onChanged);
     });
     const bVis = U.$('btnQuickVisita');

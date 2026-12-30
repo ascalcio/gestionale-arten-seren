@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v5.2.1-fase3.7)
+ * ASD Arten Seren Calcio (v5.2.2-fase3.8)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -31,12 +31,235 @@
   };
 
   // =========================================================================
+  // HELPER SCELTA GENITORE / INTESTATARIO & INVIO EMAIL CON COPIA (CC)
+  // =========================================================================
+  function normalizeGenitoriOpts(list) {
+    return (Array.isArray(list) ? list : [])
+      .filter((g) => g && (g.nomeCompleto || g.cognome || g.nome))
+      .map((g) => ({
+        idGenitore: g.idGenitore || '',
+        nomeCompleto: String(g.nomeCompleto || `${g.cognome || ''} ${g.nome || ''}`).trim().toUpperCase(),
+        parentela: String(g.parentela || 'GENITORE').toUpperCase(),
+        codiceFiscale: String(g.codiceFiscale || '').toUpperCase(),
+        indirizzoCompleto: String(g.indirizzoCompleto || [g.indirizzo, g.cap, g.comune].filter(Boolean).join(' ') || '').toUpperCase(),
+        telefono: String(g.telefono || ''),
+        email: String(g.email || '').toLowerCase().trim(),
+        isReferente: Boolean(g.isReferente)
+      }));
+  }
+
+  async function fetchContattiAtletaLive(idAtleta, ctx) {
+    if (!ctx || ctx.mode !== 'LIVE' || !idAtleta || idAtleta === 'ESTERNO') return null;
+    try {
+      const r = await window.AS_API.callApi('atleti.get', { idAtleta });
+      if (!r || !r.ok || !r.data || !r.data.atleta) return null;
+      const a = r.data.atleta;
+      const resAtl = [a.indirizzo, a.cap, a.comune, a.provinciaResidenza ? `(${a.provinciaResidenza})` : ''].filter(Boolean).join(' ');
+      const genitori = normalizeGenitoriOpts((a.genitoriContatti || []).map((g) => Object.assign({}, g, {
+        indirizzoCompleto: g.indirizzo ? [g.indirizzo, g.cap, g.comune].filter(Boolean).join(' ') : resAtl
+      })));
+      return {
+        genitori,
+        atletaDati: {
+          nomeCompleto: String(a.nomeCompleto || '').toUpperCase(),
+          codiceFiscale: String(a.codiceFiscale || '').toUpperCase(),
+          indirizzoCompleto: String(resAtl || '').toUpperCase(),
+          email: String(a.email || '').toLowerCase().trim(),
+          telefono: String(a.telefono || ''),
+          minorenne: Boolean(a.minorenne)
+        }
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function buildIntestatarioEntries(genitori, atletaDati, currentIntest) {
+    const entries = [];
+    normalizeGenitoriOpts(genitori).forEach((g, idx) => {
+      entries.push({
+        key: `GEN_${idx}`,
+        label: `${g.parentela}: ${g.nomeCompleto}${g.email ? ' (' + g.email + ')' : ' (no email)'}`,
+        nomeCompleto: g.nomeCompleto,
+        codiceFiscale: g.codiceFiscale,
+        indirizzoCompleto: g.indirizzoCompleto,
+        email: g.email
+      });
+    });
+    if (atletaDati && atletaDati.nomeCompleto) {
+      entries.push({
+        key: 'ATLETA',
+        label: `ATLETA: ${atletaDati.nomeCompleto}${atletaDati.email ? ' (' + atletaDati.email + ')' : ''}`,
+        nomeCompleto: String(atletaDati.nomeCompleto).toUpperCase(),
+        codiceFiscale: String(atletaDati.codiceFiscale || '').toUpperCase(),
+        indirizzoCompleto: String(atletaDati.indirizzoCompleto || '').toUpperCase(),
+        email: String(atletaDati.email || '').toLowerCase().trim()
+      });
+    }
+    const curUp = String(currentIntest || '').trim().toUpperCase();
+    const matched = entries.find((e) => e.nomeCompleto && e.nomeCompleto === curUp);
+    return { entries, matchedKey: matched ? matched.key : '' };
+  }
+
+  function openInviaRicevutaEmailModal(pag, ctx, onDone) {
+    if (!pag || !pag.idPagamento) { U.toast('Ricevuta non trovata.'); return; }
+    let genitori = normalizeGenitoriOpts(pag.genitori || []);
+    let atletaDati = pag.atletaDati || null;
+    const preEmails = new Set(
+      String(pag.email || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean)
+    );
+
+    const bodyHtml = `
+      <div class="alert alert-info mb-12" style="font-size:12px;">
+        Ricevuta <strong>${U.esc(pag.numeroRicevuta || '')}</strong>
+        ${pag.intestatario ? ` · Intestata a: <strong>${U.esc(pag.intestatario)}</strong>` : ''}<br>
+        <span class="muted">Inviare copia anche all'altro genitore <strong>non modifica</strong> nome e codice fiscale stampati sul PDF. L'invio via email segna automaticamente la ricevuta come <strong>Inviata</strong>.</span>
+      </div>
+      ${pag.linkPdf ? `<div class="mb-12"><a href="${U.esc(pag.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri PDF su Drive ↗</a></div>` : ''}
+      <div id="emContactsWrap">
+        <div class="muted" style="font-size:12px;">${genitori.length || (atletaDati && atletaDati.email) ? '' : (pag.idAtleta && pag.idAtleta !== 'ESTERNO' ? 'Caricamento contatti famiglia...' : '')}</div>
+      </div>
+      <div class="mt-12">
+        <label class="label-sm">Altro indirizzo email (opzionale, separa più email con virgola)</label>
+        <input type="text" class="input input-sm" id="emExtraInp" placeholder="es. altro.genitore@email.it" value="">
+      </div>
+      <div class="mt-12">
+        <label class="label-sm">Se selezioni più destinatari:</label>
+        <select class="select select-sm" id="emModeSel">
+          <option value="CC">Primo in "A:", altri in Copia Conoscenza ("CC:")</option>
+          <option value="TO">Tutti in "A:" (destinatari principali)</option>
+        </select>
+      </div>
+      <div id="emErrorBox" class="alert alert-err mt-12 hidden"></div>
+    `;
+
+    const m = U.openModal({
+      title: `Invia / Copia Ricevuta ${pag.numeroRicevuta || ''}`,
+      subtitle: 'Scegli uno o entrambi i genitori oppure inserisci un indirizzo manuale',
+      bodyHtml,
+      footerHtml: '<button type="button" class="btn btn-secondary btn-sm" id="emCancelBtn">Chiudi</button><button type="button" class="btn btn-primary btn-sm" id="emSendBtn">Invia PDF via Email</button>'
+    });
+    if (!m) return;
+
+    function renderCheckboxes() {
+      const wrap = U.$('emContactsWrap');
+      if (!wrap) return;
+      const items = [];
+      const seen = new Set();
+      genitori.forEach((g) => {
+        if (!g.email || seen.has(g.email)) return;
+        seen.add(g.email);
+        const isIntest = pag.intestatario && g.nomeCompleto === String(pag.intestatario).trim().toUpperCase();
+        items.push({
+          label: `${g.parentela}: ${g.nomeCompleto}${isIntest ? ' (Intestatario)' : ''}`,
+          email: g.email,
+          checked: preEmails.size > 0 ? preEmails.has(g.email) : isIntest
+        });
+      });
+      if (atletaDati && atletaDati.email && !seen.has(atletaDati.email)) {
+        seen.add(atletaDati.email);
+        items.push({
+          label: `ATLETA: ${atletaDati.nomeCompleto}`,
+          email: atletaDati.email,
+          checked: preEmails.has(atletaDati.email)
+        });
+      }
+      // If preEmails has an address not in contacts, place it in extra input
+      const unmatched = Array.from(preEmails).filter((e) => !seen.has(e));
+      const extraInp = U.$('emExtraInp');
+      if (extraInp && !extraInp.value && unmatched.length) {
+        extraInp.value = unmatched.join(', ');
+      }
+
+      if (!items.length) {
+        wrap.innerHTML = '<div class="muted" style="font-size:12px;">Nessuna email salvata in anagrafica: inserisci l\'indirizzo qui sotto.</div>';
+        return;
+      }
+      // Ensure at least first checked if none preselected
+      if (!items.some((x) => x.checked) && (!extraInp || !extraInp.value.trim())) {
+        items[0].checked = true;
+      }
+      wrap.innerHTML = `
+        <label class="label-sm">Destinatari salvati in anagrafica (puoi spuntarli entrambi):</label>
+        <div class="grid" style="gap:7px;">
+          ${items.map((it) => `
+            <label class="toggle-pill" style="width:100%;justify-content:flex-start;padding:9px 12px;">
+              <input type="checkbox" class="em-chk" value="${U.esc(it.email)}" ${it.checked ? 'checked' : ''}>
+              <span style="text-align:left;"><strong>${U.esc(it.label)}</strong><br><span class="muted" style="font-size:11.5px;">${U.esc(it.email)}</span></span>
+            </label>`).join('')}
+        </div>`;
+    }
+
+    renderCheckboxes();
+    if (!genitori.length && pag.idAtleta && pag.idAtleta !== 'ESTERNO') {
+      fetchContattiAtletaLive(pag.idAtleta, ctx).then((res) => {
+        if (!res || !U.$('emContactsWrap')) return;
+        genitori = res.genitori || [];
+        atletaDati = atletaDati || res.atletaDati;
+        renderCheckboxes();
+      });
+    }
+
+    U.$('emCancelBtn').addEventListener('click', m.close);
+    U.$('emSendBtn').addEventListener('click', async () => {
+      const checked = Array.from(m.body.querySelectorAll('.em-chk:checked')).map((c) => c.value.trim().toLowerCase());
+      const extras = String(U.$('emExtraInp').value || '').split(/[,;\s]+/).map((x) => x.trim().toLowerCase()).filter(Boolean);
+      const allUnique = Array.from(new Set(checked.concat(extras)));
+      const errBox = U.$('emErrorBox');
+      const reMail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      const invalid = allUnique.filter((e) => !reMail.test(e));
+      if (!allUnique.length) {
+        errBox.textContent = 'Seleziona almeno un destinatario o inserisci un\'email.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      if (invalid.length) {
+        errBox.textContent = 'Indirizzo email non valido: ' + invalid.join(', ');
+        errBox.classList.remove('hidden');
+        return;
+      }
+      errBox.classList.add('hidden');
+
+      const mode = U.$('emModeSel').value;
+      const toStr = mode === 'CC' ? allUnique[0] : allUnique.join(',');
+      const ccStr = mode === 'CC' ? allUnique.slice(1).join(',') : '';
+
+      const btn = U.$('emSendBtn');
+      btn.disabled = true; btn.textContent = 'Invio in corso...';
+      const r = await window.AS_API.callApi('pagamenti.inviaRicevuta', {
+        idPagamento: pag.idPagamento,
+        email: toStr,
+        cc: ccStr
+      });
+      btn.disabled = false; btn.textContent = 'Invia PDF via Email';
+      if (!r.ok) {
+        errBox.textContent = r.error || 'Errore invio email.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+      U.toast(r.message || 'Ricevuta inviata via email.');
+      m.close();
+      if (onDone) onDone();
+    });
+  }
+
+  // =========================================================================
   // MODALE REGISTRA PAGAMENTO & 4 TIPI RICEVUTE PDF
   // =========================================================================
   function openRegistraPagamentoModal(opts, ctx, onSaved) {
     const o = opts || {};
     const stag = ctx.stagioneAttiva || '2026/2027';
     const tipoInit = o.tipoRicevuta || (o.idOrdine ? 'ACQUISTO_MATERIALE' : 'ISCRIZIONE_SOCIETA');
+    let genitori = normalizeGenitoriOpts(o.genitori || []);
+    let atletaDati = o.atletaDati || (o.idAtleta && o.idAtleta !== 'ESTERNO' && o.nomeAtleta ? {
+      nomeCompleto: o.nomeAtleta,
+      codiceFiscale: o.cfAtleta || '',
+      indirizzoCompleto: o.indirizzoAtleta || '',
+      email: o.emailAtleta || '',
+      minorenne: Boolean(o.minorenne)
+    } : null);
+
+    const hasAthleteRef = Boolean(o.idAtleta && o.idAtleta !== 'ESTERNO');
 
     const bodyHtml = `
       <div class="grid cols-2">
@@ -55,7 +278,7 @@
           <label class="label-sm">Data emissione ricevuta</label>
           <input type="date" class="input input-sm" id="pDataEmissione" value="${U.todayIsoLocal()}">
         </div>
-        <div class="muted" style="grid-column:1 / -1;font-size:11px;margin-top:-6px;">Puoi inserire liberamente anche una data passata (es. mesi prima) per retrodatare pagamento ed emissione ricevuta.</div>
+        <div class="muted" style="grid-column:1 / -1;font-size:11px;margin-top:-6px;">La data di emissione resta impostata ad oggi finché non la modifichi manualmente (entrambe le date sono liberamente retrodatabili).</div>
         <div>
           <label class="label-sm">Importo pagato (€) *</label>
           <input type="number" step="0.01" min="0.01" class="input input-sm" id="pImporto" value="${o.importoSuggerito ? Number(o.importoSuggerito).toFixed(2) : ''}" placeholder="es. 250.00">
@@ -70,19 +293,23 @@
             <option value="CONTANTI">Contanti (non tracciabile)</option>
           </select>
         </div>
+        <div id="pGenWrap" class="${hasAthleteRef ? '' : 'hidden'}" style="grid-column:1 / -1;">
+          <label class="label-sm">Intestatario rapido (scegli genitore / atleta / altro)</label>
+          <select class="select select-sm" id="pGenSelect"></select>
+        </div>
         <div>
           <label class="label-sm">Email per invio ricevuta (opz.)</label>
           <input type="email" class="input input-sm" id="pEmail" value="${U.esc(o.email || '')}">
-        </div>
-        <div style="grid-column:1 / -1;">
-          <label class="label-sm">Intestatario ricevuta (Genitore, Atleta o Esterno/Azienda) *</label>
-          <input class="input input-sm" id="pIntest" value="${U.esc(o.intestatario || '')}" style="text-transform:uppercase;">
         </div>
         <div>
           <label class="label-sm">Codice Fiscale / P.IVA intestatario</label>
           <input class="input input-sm" id="pCf" value="${U.esc(o.cfIntestatario || '')}" maxlength="16" style="text-transform:uppercase;">
         </div>
-        <div>
+        <div style="grid-column:1 / -1;">
+          <label class="label-sm">Intestatario ricevuta (Genitore, Atleta o Esterno/Azienda) *</label>
+          <input class="input input-sm" id="pIntest" value="${U.esc(o.intestatario || '')}" style="text-transform:uppercase;">
+        </div>
+        <div style="grid-column:1 / -1;">
           <label class="label-sm">Indirizzo intestatario</label>
           <input class="input input-sm" id="pIndirizzo" value="${U.esc(o.indirizzoIntestatario || '')}" style="text-transform:uppercase;">
         </div>
@@ -106,13 +333,50 @@
     });
     if (!modal) return;
 
-    let emisTouched = false;
-    U.$('pDataEmissione').addEventListener('change', () => { emisTouched = true; });
-    U.$('pData').addEventListener('change', () => {
-      if (!emisTouched && U.$('pData').value) {
-        U.$('pDataEmissione').value = U.$('pData').value;
+    let currentEntries = [];
+    function refreshParentSelector(autoApplyIfDefault) {
+      const wrap = U.$('pGenWrap');
+      const sel = U.$('pGenSelect');
+      if (!wrap || !sel) return;
+      const res = buildIntestatarioEntries(genitori, atletaDati, U.$('pIntest').value);
+      currentEntries = res.entries;
+      if (!currentEntries.length) {
+        wrap.classList.add('hidden');
+        return;
       }
+      wrap.classList.remove('hidden');
+      sel.innerHTML = currentEntries.map((e) => `<option value="${U.esc(e.key)}" ${e.key === res.matchedKey ? 'selected' : ''}>${U.esc(e.label)}</option>`).join('') +
+        `<option value="CUSTOM" ${!res.matchedKey ? 'selected' : ''}>Altro / Esterno / Azienda (compila a mano)</option>`;
+      if (autoApplyIfDefault && !res.matchedKey && o.idOrdine && genitori.length > 0 && (!atletaDati || atletaDati.minorenne)) {
+        const g0 = currentEntries[0];
+        sel.value = g0.key;
+        U.$('pIntest').value = g0.nomeCompleto;
+        U.$('pCf').value = g0.codiceFiscale;
+        U.$('pIndirizzo').value = g0.indirizzoCompleto;
+        U.$('pEmail').value = g0.email;
+      }
+    }
+
+    U.$('pGenSelect').addEventListener('change', () => {
+      const key = U.$('pGenSelect').value;
+      if (key === 'CUSTOM') return;
+      const hit = currentEntries.find((e) => e.key === key);
+      if (!hit) return;
+      U.$('pIntest').value = hit.nomeCompleto;
+      U.$('pCf').value = hit.codiceFiscale;
+      U.$('pIndirizzo').value = hit.indirizzoCompleto;
+      U.$('pEmail').value = hit.email;
     });
+
+    refreshParentSelector(Boolean(o.idOrdine));
+    if (hasAthleteRef && !genitori.length && ctx.mode === 'LIVE') {
+      fetchContattiAtletaLive(o.idAtleta, ctx).then((res) => {
+        if (!res || !U.$('pGenSelect')) return;
+        genitori = res.genitori || [];
+        atletaDati = res.atletaDati || atletaDati;
+        refreshParentSelector(Boolean(o.idOrdine));
+      });
+    }
 
     function syncTipoRicevutaUi() {
       const t = U.$('pTipoRic').value;
@@ -187,31 +451,39 @@
       box.className = 'alert alert-ok mt-12';
       box.innerHTML = `
         <div><strong>Ricevuta ${U.esc(d.numeroRicevuta)} generata!</strong></div>
+        <div class="muted" style="font-size:11.5px;margin-top:4px;">Inviando via email la ricevuta viene segnata automaticamente come <strong>Inviata</strong>.</div>
         <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
           ${d.linkPdf ? `<a href="${U.esc(d.linkPdf)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Apri PDF su Drive</a>` : ''}
-          ${d.idPagamento ? `<button type="button" class="btn btn-secondary btn-sm" id="pSendMailBtn">Invia PDF via Email</button>` : ''}
-          ${d.idPagamento ? `<button type="button" class="btn btn-secondary btn-sm" id="pMarkSentBtn">Segna consegnata/inviata</button>` : ''}
+          ${d.idPagamento ? `<button type="button" class="btn btn-secondary btn-sm" id="pSendMailBtn">Invia / Copia via Email</button>` : ''}
+          ${d.idPagamento ? `<button type="button" class="btn btn-secondary btn-sm" id="pMarkSentBtn" title="Usare solo per consegna a mano o WhatsApp senza inviare email">Consegnata a mano / WA</button>` : ''}
         </div>
       `;
       btn.classList.add('hidden');
       if (onSaved) onSaved();
 
       const smBtn = U.$('pSendMailBtn');
-      if (smBtn) smBtn.addEventListener('click', async () => {
-        const to = emailVal || prompt('Indirizzo email destinatario:');
-        if (!to) return;
-        smBtn.disabled = true; smBtn.textContent = 'Invio...';
-        const mRes = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: d.idPagamento, email: to });
-        smBtn.disabled = false; smBtn.textContent = 'Invia PDF via Email';
-        U.toast(mRes.ok ? mRes.message : mRes.error);
-        if (mRes.ok && onSaved) onSaved();
+      if (smBtn) smBtn.addEventListener('click', () => {
+        openInviaRicevutaEmailModal({
+          idPagamento: d.idPagamento,
+          idAtleta: o.idAtleta || '',
+          numeroRicevuta: d.numeroRicevuta,
+          intestatario: intest,
+          linkPdf: d.linkPdf || '',
+          email: emailVal,
+          genitori,
+          atletaDati
+        }, ctx, onSaved);
       });
 
       const msBtn = U.$('pMarkSentBtn');
       if (msBtn) msBtn.addEventListener('click', async () => {
         const r2 = await window.AS_API.callApi('pagamenti.segnaInviata', { idPagamento: d.idPagamento });
         U.toast(r2.ok ? r2.message : r2.error);
-        if (r2.ok && onSaved) onSaved();
+        if (r2.ok) {
+          msBtn.disabled = true;
+          msBtn.textContent = '✓ Consegnata';
+          if (onSaved) onSaved();
+        }
       });
     });
   }
@@ -225,6 +497,10 @@
     const dataEmisInit = pag.dataEmissione || dataPagInit;
     const metInit = pag.metodoPagamento || 'BONIFICO';
     const isErog = pag.tipoRicevuta === 'EROGAZIONE_LIBERALE';
+    let genitori = normalizeGenitoriOpts(pag.genitori || []);
+    let atletaDati = pag.atletaDati || null;
+    let selectedEmail = String(pag.email || '');
+    const hasAthleteRef = Boolean(pag.idAtleta && pag.idAtleta !== 'ESTERNO');
 
     const bodyHtml = `
       <div class="alert alert-info mb-12" style="font-size:12px;">
@@ -250,6 +526,10 @@
           <label class="label-sm">Codice Fiscale / P.IVA</label>
           <input class="input input-sm" id="mrCf" value="${U.esc(pag.cfIntestatario || '')}" maxlength="16" style="text-transform:uppercase;">
         </div>
+        <div id="mrGenWrap" class="${hasAthleteRef ? '' : 'hidden'}" style="grid-column:1 / -1;">
+          <label class="label-sm">Cambia intestatario rapido (genitore / atleta / altro)</label>
+          <select class="select select-sm" id="mrGenSelect"></select>
+        </div>
         <div style="grid-column:1 / -1;">
           <label class="label-sm">Intestatario ricevuta *</label>
           <input class="input input-sm" id="mrIntest" value="${U.esc(pag.intestatario || '')}" style="text-transform:uppercase;">
@@ -274,6 +554,43 @@
       wide: true
     });
     if (!modal) return;
+
+    let currentEntries = [];
+    function refreshMrSelector() {
+      const wrap = U.$('mrGenWrap');
+      const sel = U.$('mrGenSelect');
+      if (!wrap || !sel) return;
+      const res = buildIntestatarioEntries(genitori, atletaDati, U.$('mrIntest').value);
+      currentEntries = res.entries;
+      if (!currentEntries.length) {
+        wrap.classList.add('hidden');
+        return;
+      }
+      wrap.classList.remove('hidden');
+      sel.innerHTML = currentEntries.map((e) => `<option value="${U.esc(e.key)}" ${e.key === res.matchedKey ? 'selected' : ''}>${U.esc(e.label)}</option>`).join('') +
+        `<option value="CUSTOM" ${!res.matchedKey ? 'selected' : ''}>Altro / Esterno / Azienda (compila a mano)</option>`;
+    }
+
+    U.$('mrGenSelect').addEventListener('change', () => {
+      const key = U.$('mrGenSelect').value;
+      if (key === 'CUSTOM') return;
+      const hit = currentEntries.find((e) => e.key === key);
+      if (!hit) return;
+      U.$('mrIntest').value = hit.nomeCompleto;
+      U.$('mrCf').value = hit.codiceFiscale;
+      U.$('mrInd').value = hit.indirizzoCompleto;
+      selectedEmail = hit.email || '';
+    });
+
+    refreshMrSelector();
+    if (hasAthleteRef && !genitori.length && ctx.mode === 'LIVE') {
+      fetchContattiAtletaLive(pag.idAtleta, ctx).then((res) => {
+        if (!res || !U.$('mrGenSelect')) return;
+        genitori = res.genitori || [];
+        atletaDati = res.atletaDati || atletaDati;
+        refreshMrSelector();
+      });
+    }
 
     U.$('mrCancelBtn').addEventListener('click', modal.close);
     U.$('mrSaveBtn').addEventListener('click', async () => {
@@ -305,19 +622,24 @@
         <div><strong>Ricevuta ${U.esc(d.numeroRicevuta || pag.numeroRicevuta)} aggiornata (v${d.versione || 2})!</strong></div>
         <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
           ${d.linkPdf ? `<a href="${U.esc(d.linkPdf)}" target="_blank" rel="noopener" class="btn btn-primary btn-sm">Apri nuovo PDF su Drive</a>` : ''}
-          <button type="button" class="btn btn-secondary btn-sm" id="mrSendMailBtn">Invia via Email</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="mrSendMailBtn">Invia / Copia via Email</button>
         </div>
       `;
       btn.classList.add('hidden');
       if (onSaved) onSaved();
 
       const sm = U.$('mrSendMailBtn');
-      if (sm) sm.addEventListener('click', async () => {
-        const to = prompt('Indirizzo email destinatario:', pag.email || '');
-        if (!to) return;
-        const mRes = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: pag.idPagamento, email: to });
-        U.toast(mRes.ok ? mRes.message : mRes.error);
-        if (mRes.ok && onSaved) onSaved();
+      if (sm) sm.addEventListener('click', () => {
+        openInviaRicevutaEmailModal({
+          idPagamento: pag.idPagamento,
+          idAtleta: pag.idAtleta || '',
+          numeroRicevuta: d.numeroRicevuta || pag.numeroRicevuta,
+          intestatario: intest,
+          linkPdf: d.linkPdf || pag.linkPdf || '',
+          email: selectedEmail,
+          genitori,
+          atletaDati
+        }, ctx, onSaved);
       });
     });
   }
@@ -347,9 +669,17 @@
     const bNew = U.$('ordRicNewPagBtn');
     if (bNew) bNew.addEventListener('click', () => {
       m.close();
+      const gOrd = normalizeGenitoriOpts(ord.genitoriContatti || []);
+      const g0 = gOrd[0] || null;
       openRegistraPagamentoModal({
         idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: ord.nomeAtleta,
-        tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: ord.nomeAtleta, email: ord.email || '',
+        tipoRicevuta: 'ACQUISTO_MATERIALE',
+        intestatario: ord.minorenne && g0 ? g0.nomeCompleto : ord.nomeAtleta,
+        cfIntestatario: ord.minorenne && g0 ? g0.codiceFiscale : (ord.cfAtleta || ''),
+        indirizzoIntestatario: ord.minorenne && g0 ? g0.indirizzoCompleto : (ord.indirizzoAtleta || ''),
+        email: ord.minorenne && g0 ? g0.email : (ord.email || ''),
+        genitori: gOrd,
+        atletaDati: !ord.isEsterno ? { nomeCompleto: ord.nomeAtleta, codiceFiscale: ord.cfAtleta || '', indirizzoCompleto: ord.indirizzoAtleta || '', email: ord.emailAtleta || '', minorenne: Boolean(ord.minorenne) } : null,
         importoSuggerito: ord.residuoFamiglia,
         causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
       }, ctx, onChanged);
@@ -377,7 +707,7 @@
         <div class="flex gap-8" style="flex-wrap:wrap;">
           ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
           ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-or-mod="${U.esc(p.idPagamento)}">Modifica / Data</button>` : ''}
-          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-or-mail="${U.esc(p.idPagamento)}">Email</button>` : ''}
+          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-or-mail="${U.esc(p.idPagamento)}">Invia / Copia</button>` : ''}
           ${p.stato !== 'ANNULLATO' && isDirezione(ctx) ? `<button type="button" class="btn btn-danger btn-sm" data-or-storno="${U.esc(p.idPagamento)}" data-or-num="${U.esc(p.numeroRicevuta)}">Storna</button>` : ''}
         </div>
       </div>`).join('');
@@ -386,14 +716,20 @@
       const p = rows.find((x) => x.idPagamento === btn.dataset.orMod);
       if (!p) return;
       m.close();
-      openModificaRicevutaModal(Object.assign({}, p, { email: ord.email || '' }), ctx, onChanged);
+      openModificaRicevutaModal(Object.assign({}, p, {
+        email: ord.email || '',
+        genitori: ord.genitoriContatti || [],
+        atletaDati: !ord.isEsterno ? { nomeCompleto: ord.nomeAtleta, codiceFiscale: ord.cfAtleta || '', indirizzoCompleto: ord.indirizzoAtleta || '', email: ord.emailAtleta || '', minorenne: Boolean(ord.minorenne) } : null
+      }), ctx, onChanged);
     }));
-    box.querySelectorAll('[data-or-mail]').forEach((btn) => btn.addEventListener('click', async () => {
-      const to = prompt('Email a cui inviare la ricevuta PDF:', ord.email || '');
-      if (!to) return;
-      const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: btn.dataset.orMail, email: to });
-      U.toast(res.ok ? res.message : res.error);
-      if (res.ok && onChanged) { m.close(); onChanged(); }
+    box.querySelectorAll('[data-or-mail]').forEach((btn) => btn.addEventListener('click', () => {
+      const p = rows.find((x) => x.idPagamento === btn.dataset.orMail);
+      if (!p) return;
+      openInviaRicevutaEmailModal(Object.assign({}, p, {
+        email: ord.email || '',
+        genitori: ord.genitoriContatti || [],
+        atletaDati: !ord.isEsterno ? { nomeCompleto: ord.nomeAtleta, codiceFiscale: ord.cfAtleta || '', indirizzoCompleto: ord.indirizzoAtleta || '', email: ord.emailAtleta || '', minorenne: Boolean(ord.minorenne) } : null
+      }), ctx, onChanged);
     }));
     box.querySelectorAll('[data-or-storno]').forEach((btn) => btn.addEventListener('click', () => {
       triggerStornoPagamento(btn.dataset.orStorno, btn.dataset.orNum, ctx, () => { m.close(); if (onChanged) onChanged(); });
@@ -692,10 +1028,17 @@
         pane.querySelectorAll('[data-pag-ord]').forEach((b) => b.addEventListener('click', () => {
           const ord = ordini.find((x) => x.idOrdine === b.dataset.pagOrd);
           if (!ord) return;
+          const gOrd = normalizeGenitoriOpts(ord.genitoriContatti || []);
+          const g0 = gOrd[0] || null;
           openRegistraPagamentoModal({
             idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: ord.nomeAtleta,
             tipoRicevuta: 'ACQUISTO_MATERIALE',
-            intestatario: ord.nomeAtleta, email: ord.email || '',
+            intestatario: ord.minorenne && g0 ? g0.nomeCompleto : ord.nomeAtleta,
+            cfIntestatario: ord.minorenne && g0 ? g0.codiceFiscale : (ord.cfAtleta || ''),
+            indirizzoIntestatario: ord.minorenne && g0 ? g0.indirizzoCompleto : (ord.indirizzoAtleta || ''),
+            email: ord.minorenne && g0 ? g0.email : (ord.email || ''),
+            genitori: gOrd,
+            atletaDati: !ord.isEsterno ? { nomeCompleto: ord.nomeAtleta, codiceFiscale: ord.cfAtleta || '', indirizzoCompleto: ord.indirizzoAtleta || '', email: ord.emailAtleta || '', minorenne: Boolean(ord.minorenne) } : null,
             importoSuggerito: ord.residuoFamiglia,
             causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
           }, ctx, () => renderMateriale(root, ctx));
@@ -1019,7 +1362,7 @@
                           ${r.residuoFamiglia > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-inc-isc="${U.esc(r.idIscrizione)}">Incassa</button>` : ''}
                           ${r.linkPdf ? `<a href="${U.esc(r.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
                           ${r.idUltimoPagamento ? `<button type="button" class="btn btn-secondary btn-sm" data-mod-isc="${U.esc(r.idUltimoPagamento)}">Modifica / Data</button>` : ''}
-                          ${r.idUltimoPagamento && !r.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-inv-isc="${U.esc(r.idUltimoPagamento)}" data-mail-sug="${U.esc(r.emailSuggerita || '')}">Invia Email</button>` : ''}
+                          ${r.idUltimoPagamento ? `<button type="button" class="btn btn-secondary btn-sm" data-inv-isc="${U.esc(r.idUltimoPagamento)}">${r.ricevutaInviata ? 'Reinvia / Copia' : 'Invia Email'}</button>` : ''}
                           ${isDir && r.idUltimoPagamento ? `<button type="button" class="btn btn-danger btn-sm" data-storno-isc="${U.esc(r.idUltimoPagamento)}" data-num-isc="${U.esc(r.numeroRicevuta || '')}">Storna</button>` : ''}
                         </div>
                       </td>
@@ -1040,15 +1383,24 @@
             tipoRicevuta: 'ISCRIZIONE_SOCIETA',
             importoSuggerito: r.residuoFamiglia,
             intestatario: r.intestatarioSuggerito, cfIntestatario: r.cfSuggerito,
-            indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita
+            indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita,
+            genitori: r.genitoriContatti || [],
+            atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
           }, ctx, () => renderEconomia(root, ctx));
         }));
-        pane.querySelectorAll('[data-inv-isc]').forEach((b) => b.addEventListener('click', async () => {
-          const to = prompt('Email a cui inviare la ricevuta PDF:', b.dataset.mailSug || '');
-          if (!to) return;
-          const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: b.dataset.invIsc, email: to });
-          U.toast(res.ok ? res.message : res.error);
-          if (res.ok) renderEconomia(root, ctx);
+        pane.querySelectorAll('[data-inv-isc]').forEach((b) => b.addEventListener('click', () => {
+          const r = iscList.find((x) => x.idUltimoPagamento === b.dataset.invIsc);
+          if (!r) return;
+          openInviaRicevutaEmailModal({
+            idPagamento: r.idUltimoPagamento,
+            idAtleta: r.idAtleta,
+            numeroRicevuta: r.numeroRicevuta,
+            intestatario: r.intestatarioUltimoPagamento || r.intestatarioSuggerito,
+            linkPdf: r.linkPdf || '',
+            email: r.emailSuggerita || '',
+            genitori: r.genitoriContatti || [],
+            atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
+          }, ctx, () => renderEconomia(root, ctx));
         }));
         pane.querySelectorAll('[data-mod-isc]').forEach((b) => b.addEventListener('click', () => {
           const r = iscList.find((x) => x.idUltimoPagamento === b.dataset.modIsc);
@@ -1062,7 +1414,11 @@
             cfIntestatario: r.cfUltimoPagamento || r.cfSuggerito,
             indirizzoIntestatario: r.indirizzoUltimoPagamento || r.indirizzoSuggerito,
             causale: r.causaleUltimoPagamento || '',
-            email: r.emailSuggerita || ''
+            idAtleta: r.idAtleta,
+            linkPdf: r.linkPdf || '',
+            email: r.emailSuggerita || '',
+            genitori: r.genitoriContatti || [],
+            atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
           }, ctx, () => renderEconomia(root, ctx));
         }));
         pane.querySelectorAll('[data-storno-isc]').forEach((b) => b.addEventListener('click', () => {
@@ -1096,8 +1452,8 @@
                         <div class="flex gap-8" style="flex-wrap:wrap;">
                           ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
                           ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-mod-ric="${U.esc(p.idPagamento)}">Modifica / Data</button>` : ''}
-                          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-mail-ric="${U.esc(p.idPagamento)}">Email</button>` : ''}
-                          ${p.stato !== 'ANNULLATO' && !p.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-ok-inv="${U.esc(p.idPagamento)}">Segna inviata</button>` : ''}
+                          ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-mail-ric="${U.esc(p.idPagamento)}">Invia / Copia</button>` : ''}
+                          ${p.stato !== 'ANNULLATO' && !p.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-ok-inv="${U.esc(p.idPagamento)}" title="Solo per consegna a mano o WhatsApp senza inviare email">Consegnata a mano</button>` : ''}
                           ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-danger btn-sm" data-ann-ric="${U.esc(p.idPagamento)}" data-ann-num="${U.esc(p.numeroRicevuta)}">Storna / Annulla</button>` : ''}
                         </div>
                       </td>
@@ -1108,12 +1464,10 @@
           </div>
         `;
         U.$('btnNewRicDir').addEventListener('click', () => openRegistraPagamentoModal({}, ctx, () => renderEconomia(root, ctx)));
-        pane.querySelectorAll('[data-mail-ric]').forEach((b) => b.addEventListener('click', async () => {
-          const to = prompt('Indirizzo email destinatario:');
-          if (!to) return;
-          const r = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: b.dataset.mailRic, email: to });
-          U.toast(r.ok ? r.message : r.error);
-          if (r.ok) renderEconomia(root, ctx);
+        pane.querySelectorAll('[data-mail-ric]').forEach((b) => b.addEventListener('click', () => {
+          const p = pagData.pagamenti.find((x) => x.idPagamento === b.dataset.mailRic);
+          if (!p) return;
+          openInviaRicevutaEmailModal(p, ctx, () => renderEconomia(root, ctx));
         }));
         pane.querySelectorAll('[data-ok-inv]').forEach((b) => b.addEventListener('click', async () => {
           const r = await window.AS_API.callApi('pagamenti.segnaInviata', { idPagamento: b.dataset.okInv });
@@ -1301,7 +1655,7 @@
           <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
             ${g.resIsc > 0 ? `<button type="button" class="btn btn-primary btn-sm" id="popIncIsc">+ Incassa Iscrizione</button>` : ''}
             ${r.linkPdf ? `<a href="${U.esc(r.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF Iscrizione</a>` : ''}
-            ${r.idUltimoPagamento && !r.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-pop-inv="${U.esc(r.idUltimoPagamento)}">Invia Ricevuta Email</button>` : ''}
+            ${r.idUltimoPagamento ? `<button type="button" class="btn btn-secondary btn-sm" data-pop-inv="${U.esc(r.idUltimoPagamento)}">${r.ricevutaInviata ? 'Reinvia / Copia Email' : 'Invia Ricevuta Email'}</button>` : ''}
           </div>
         </div>
 
@@ -1334,7 +1688,7 @@
               </div>
               <div class="flex gap-8">
                 ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
-                ${!p.ricevutaInviata ? `<button type="button" class="btn btn-secondary btn-sm" data-pop-inv="${U.esc(p.idPagamento)}">Invia Email</button>` : ''}
+                <button type="button" class="btn btn-secondary btn-sm" data-pop-inv="${U.esc(p.idPagamento)}">${p.ricevutaInviata ? 'Reinvia / Copia' : 'Invia Email'}</button>
               </div>
             </div>`).join('')}
         </div>
@@ -1366,7 +1720,9 @@
           idAtleta: r.idAtleta, idIscrizione: r.idIscrizione, nomeAtleta: r.nomeCompleto,
           tipoRicevuta: 'ISCRIZIONE_SOCIETA', importoSuggerito: r.residuoFamiglia,
           intestatario: r.intestatarioSuggerito, cfIntestatario: r.cfSuggerito,
-          indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita
+          indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita,
+          genitori: r.genitoriContatti || [],
+          atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
         }, ctx, () => renderPagamenti(root, ctx));
       });
 
@@ -1378,6 +1734,8 @@
           idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: r.nomeCompleto,
           tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: r.intestatarioSuggerito || r.nomeCompleto,
           cfIntestatario: r.cfSuggerito, indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita || '',
+          genitori: r.genitoriContatti || ord.genitoriContatti || [],
+          atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) },
           importoSuggerito: ord.residuoFamiglia, causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
         }, ctx, () => renderPagamenti(root, ctx));
       }));
@@ -1388,18 +1746,29 @@
         openRegistraPagamentoModal({
           idAtleta: r.idAtleta, nomeAtleta: r.nomeCompleto,
           tipoRicevuta: 'TORNEO_ATTIVITA', intestatario: r.intestatarioSuggerito || r.nomeCompleto,
-          cfIntestatario: r.cfSuggerito, indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita || ''
+          cfIntestatario: r.cfSuggerito, indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita || '',
+          genitori: r.genitoriContatti || [],
+          atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
         }, ctx, () => renderPagamenti(root, ctx));
       });
 
-      m.body.querySelectorAll('[data-pop-inv]').forEach((btn) => btn.addEventListener('click', async () => {
-        const to = prompt('Email a cui inviare la ricevuta PDF:', r.emailSuggerita || '');
-        if (!to) return;
-        btn.disabled = true; btn.textContent = 'Invio...';
-        const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: btn.dataset.popInv, email: to });
-        U.toast(res.ok ? res.message : res.error);
-        if (res.ok) { m.close(); renderPagamenti(root, ctx); }
-        else { btn.disabled = false; btn.textContent = 'Invia Email'; }
+      m.body.querySelectorAll('[data-pop-inv]').forEach((btn) => btn.addEventListener('click', () => {
+        const pid = btn.dataset.popInv;
+        const pFound = g.pagAtl.find((x) => x.idPagamento === pid);
+        const pagObj = pFound ? Object.assign({}, pFound, {
+          genitori: r.genitoriContatti || [],
+          atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
+        }) : {
+          idPagamento: pid,
+          idAtleta: r.idAtleta,
+          numeroRicevuta: r.numeroRicevuta,
+          intestatario: r.intestatarioUltimoPagamento || r.intestatarioSuggerito,
+          linkPdf: r.linkPdf || '',
+          email: r.emailSuggerita || '',
+          genitori: r.genitoriContatti || [],
+          atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
+        };
+        openInviaRicevutaEmailModal(pagObj, ctx, () => renderPagamenti(root, ctx));
       }));
 
       const bWa = U.$('popWaAllBtn');
@@ -1432,7 +1801,7 @@
               <div class="flex gap-8" style="flex-wrap:wrap;">
                 ${p.linkPdf ? `<a href="${U.esc(p.linkPdf)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">PDF</a>` : ''}
                 ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-pr-mod="${U.esc(p.idPagamento)}">Modifica / Data</button>` : ''}
-                ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-pr-mail="${U.esc(p.idPagamento)}">Email</button>` : ''}
+                ${p.stato !== 'ANNULLATO' ? `<button type="button" class="btn btn-secondary btn-sm" data-pr-mail="${U.esc(p.idPagamento)}">Invia / Copia</button>` : ''}
                 ${p.stato !== 'ANNULLATO' && isDirezione(ctx) ? `<button type="button" class="btn btn-danger btn-sm" data-pr-storno="${U.esc(p.idPagamento)}" data-pr-num="${U.esc(p.numeroRicevuta)}">Storna</button>` : ''}
               </div>
             </div>`).join('');
@@ -1440,17 +1809,23 @@
             const p = rows.find((x) => x.idPagamento === btn.dataset.prMod);
             if (!p) return;
             m.close();
-            openModificaRicevutaModal(Object.assign({}, p, { email: r.emailSuggerita || '' }), ctx, () => renderPagamenti(root, ctx));
+            openModificaRicevutaModal(Object.assign({}, p, {
+              email: r.emailSuggerita || '',
+              genitori: r.genitoriContatti || [],
+              atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
+            }), ctx, () => renderPagamenti(root, ctx));
           }));
           box.querySelectorAll('[data-pr-storno]').forEach((btn) => btn.addEventListener('click', () => {
             triggerStornoPagamento(btn.dataset.prStorno, btn.dataset.prNum, ctx, () => { m.close(); renderPagamenti(root, ctx); });
           }));
-          box.querySelectorAll('[data-pr-mail]').forEach((btn) => btn.addEventListener('click', async () => {
-            const to = prompt('Email a cui inviare la ricevuta PDF:', r.emailSuggerita || '');
-            if (!to) return;
-            const res = await window.AS_API.callApi('pagamenti.inviaRicevuta', { idPagamento: btn.dataset.prMail, email: to });
-            U.toast(res.ok ? res.message : res.error);
-            if (res.ok) { m.close(); renderPagamenti(root, ctx); }
+          box.querySelectorAll('[data-pr-mail]').forEach((btn) => btn.addEventListener('click', () => {
+            const p = rows.find((x) => x.idPagamento === btn.dataset.prMail);
+            if (!p) return;
+            openInviaRicevutaEmailModal(Object.assign({}, p, {
+              email: r.emailSuggerita || '',
+              genitori: r.genitoriContatti || [],
+              atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
+            }), ctx, () => renderPagamenti(root, ctx));
           }));
         });
       }
@@ -1472,23 +1847,10 @@
       const pane = U.$('pagPane');
 
       if (tab === 'giocatori') {
-        const q = qSearch.trim().toLowerCase();
-        const list = giocatori.filter((g) => {
-          if (filtro === 'DA_PAGARE' && g.totResiduo <= 0) return false;
-          if (filtro === 'DA_INVIARE' && g.ricDaInviare.length === 0) return false;
-          if (filtro === 'SALDATI' && g.totResiduo > 0) return false;
-          if (q && !(`${g.isc.nomeCompleto} ${g.isc.categoria}`).toLowerCase().includes(q)) return false;
-          return true;
-        });
-        list.sort((a, b) => {
-          if (sortBy === 'RESIDUO' && b.totResiduo !== a.totResiduo) return b.totResiduo - a.totResiduo;
-          return String(a.isc.nomeCompleto || '').localeCompare(String(b.isc.nomeCompleto || ''), 'it');
-        });
-
         pane.innerHTML = `
           <div class="card">
             <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
-              <input type="search" id="pagSearch" class="input input-sm" style="max-width:260px;" placeholder="Cerca atleta..." value="${U.esc(qSearch)}">
+              <input type="search" id="pagSearch" class="input input-sm" style="max-width:260px;" autocomplete="off" placeholder="Cerca atleta..." value="${U.esc(qSearch)}">
               <button type="button" class="btn btn-primary btn-sm" id="btnPagLibero">+ Ricevuta Extra / Donazione</button>
             </div>
             <div class="flex between mt-8" style="flex-wrap:wrap;gap:8px;align-items:center;">
@@ -1502,55 +1864,74 @@
               </select>
             </div>
 
-            <div class="as-clist mt-12">
-              ${list.length === 0 ? '<div class="muted">Nessun giocatore in questo filtro.</div>' : list.map((g) => {
-                const r = g.isc;
-                const tel = r.telefonoSuggerito || r.telefono || '';
-                const waUrl = tel ? U.makeWhatsAppUrl(tel, `Ciao, ti ricordiamo che per ${r.nomeCompleto} risulta un residuo di ${U.euro(g.totResiduo)}. Grazie, ASD Arten Seren Calcio.`) : '';
-                return `
-                  <div class="as-crow as-crow-stack" data-open-pag="${U.esc(r.idIscrizione)}">
-                    <div class="as-crow-top">
-                      <div class="as-crow-main">
-                        <div class="as-cname-line">
-                          <span class="as-cname">${U.esc(r.nomeCompleto)}</span>
-                          <span class="as-cload-tag">Apertura…</span>
-                        </div>
-                        <div class="as-cmeta">
-                          <span class="as-cat-pill">${U.esc(r.categoria || '—')}</span>
-                          ${g.totResiduo > 0 ? `<strong class="mono" style="color:#FBBF24;">Residuo tot: ${U.euro(g.totResiduo)}</strong>` : '<span style="color:#4ADE80;font-weight:700;">Tutto saldato</span>'}
-                        </div>
-                      </div>
-                      ${(tel || waUrl) ? `<div class="as-action-btns" onclick="event.stopPropagation()">
-                        ${cleanTelHrefF3(tel) ? `<a href="${cleanTelHrefF3(tel)}" class="as-call-btn" title="Chiama" onclick="event.stopPropagation(); return confirm('Vuoi chiamare ${U.esc(r.nomeCompleto)} (${U.esc(tel)})?');">${CALL_SVG_F3}</a>` : ''}
-                        ${waUrl ? `<a href="${waUrl}" ${isMobileDeviceF3() ? '' : 'target="_blank" rel="noopener"'} class="as-wa-btn" title="Promemoria WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
-                      </div>` : ''}
-                    </div>
-                    <div class="as-badges-wrap">
-                      <span class="as-sem ${g.semIsc.cls}"><span class="as-sem-dot"></span>${U.esc(g.semIsc.label)}</span>
-                      ${g.semMat ? `<span class="as-sem ${g.semMat.cls}"><span class="as-sem-dot"></span>${U.esc(g.semMat.label)}</span>` : ''}
-                      ${g.semExtra ? `<span class="as-sem ${g.semExtra.cls}"><span class="as-sem-dot"></span>${U.esc(g.semExtra.label)}</span>` : ''}
-                      ${g.ricDaInviare.length > 0 ? `<span class="as-sem as-sem-warn"><span class="as-sem-dot"></span>📩 ${g.ricDaInviare.length} ricevut${g.ricDaInviare.length === 1 ? 'a' : 'e'} da inviare</span>` : ''}
-                    </div>
-                  </div>`;
-              }).join('')}
-            </div>
+            <div class="as-clist mt-12" id="pagListContainer"></div>
           </div>
         `;
 
-        U.$('pagSearch').addEventListener('input', () => { qSearch = U.$('pagSearch').value; draw(); });
-        U.$('pagSortSel').addEventListener('change', () => { sortBy = U.$('pagSortSel').value; draw(); });
-        pane.querySelectorAll('[data-pfi]').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.pfi; draw(); }));
+        function updatePagList() {
+          const q = qSearch.trim().toLowerCase();
+          const list = giocatori.filter((g) => {
+            if (filtro === 'DA_PAGARE' && g.totResiduo <= 0) return false;
+            if (filtro === 'DA_INVIARE' && g.ricDaInviare.length === 0) return false;
+            if (filtro === 'SALDATI' && g.totResiduo > 0) return false;
+            if (q && !(`${g.isc.nomeCompleto} ${g.isc.categoria}`).toLowerCase().includes(q)) return false;
+            return true;
+          });
+          list.sort((a, b) => {
+            if (sortBy === 'RESIDUO' && b.totResiduo !== a.totResiduo) return b.totResiduo - a.totResiduo;
+            return String(a.isc.nomeCompleto || '').localeCompare(String(b.isc.nomeCompleto || ''), 'it');
+          });
+          pane.querySelectorAll('[data-pfi]').forEach((b) => b.classList.toggle('active', b.dataset.pfi === filtro));
+          const box = U.$('pagListContainer');
+          if (!box) return;
+          box.innerHTML = list.length === 0 ? '<div class="muted">Nessun giocatore in questo filtro.</div>' : list.map((g) => {
+            const r = g.isc;
+            const tel = r.telefonoSuggerito || r.telefono || '';
+            const waUrl = tel ? U.makeWhatsAppUrl(tel, `Ciao, ti ricordiamo che per ${r.nomeCompleto} risulta un residuo di ${U.euro(g.totResiduo)}. Grazie, ASD Arten Seren Calcio.`) : '';
+            return `
+              <div class="as-crow as-crow-stack" data-open-pag="${U.esc(r.idIscrizione)}">
+                <div class="as-crow-top">
+                  <div class="as-crow-main">
+                    <div class="as-cname-line">
+                      <span class="as-cname">${U.esc(r.nomeCompleto)}</span>
+                      <span class="as-cload-tag">Apertura…</span>
+                    </div>
+                    <div class="as-cmeta">
+                      <span class="as-cat-pill">${U.esc(r.categoria || '—')}</span>
+                      ${g.totResiduo > 0 ? `<strong class="mono" style="color:#FBBF24;">Residuo tot: ${U.euro(g.totResiduo)}</strong>` : '<span style="color:#4ADE80;font-weight:700;">Tutto saldato</span>'}
+                    </div>
+                  </div>
+                  ${(tel || waUrl) ? `<div class="as-action-btns" onclick="event.stopPropagation()">
+                    ${cleanTelHrefF3(tel) ? `<a href="${cleanTelHrefF3(tel)}" class="as-call-btn" title="Chiama" onclick="event.stopPropagation(); return confirm('Vuoi chiamare ${U.esc(r.nomeCompleto)} (${U.esc(tel)})?');">${CALL_SVG_F3}</a>` : ''}
+                    ${waUrl ? `<a href="${waUrl}" ${isMobileDeviceF3() ? '' : 'target="_blank" rel="noopener"'} class="as-wa-btn" title="Promemoria WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
+                  </div>` : ''}
+                </div>
+                <div class="as-badges-wrap">
+                  <span class="as-sem ${g.semIsc.cls}"><span class="as-sem-dot"></span>${U.esc(g.semIsc.label)}</span>
+                  ${g.semMat ? `<span class="as-sem ${g.semMat.cls}"><span class="as-sem-dot"></span>${U.esc(g.semMat.label)}</span>` : ''}
+                  ${g.semExtra ? `<span class="as-sem ${g.semExtra.cls}"><span class="as-sem-dot"></span>${U.esc(g.semExtra.label)}</span>` : ''}
+                  ${g.ricDaInviare.length > 0 ? `<span class="as-sem as-sem-warn"><span class="as-sem-dot"></span>📩 ${g.ricDaInviare.length} ricevut${g.ricDaInviare.length === 1 ? 'a' : 'e'} da inviare</span>` : ''}
+                </div>
+              </div>`;
+          }).join('');
+
+          box.querySelectorAll('[data-open-pag]').forEach((rowEl) => rowEl.addEventListener('click', (e) => {
+            if (e.target && e.target.closest('a, button, .as-action-btns, .as-wa-btn, .as-call-btn')) return;
+            const g = giocatori.find((x) => x.isc.idIscrizione === rowEl.dataset.openPag);
+            if (!g) return;
+            rowEl.classList.add('as-row-loading');
+            setTimeout(() => {
+              openSchedaPagamentiGiocatore(g);
+              rowEl.classList.remove('as-row-loading');
+            }, 60);
+          }));
+        }
+
+        U.$('pagSearch').addEventListener('input', () => { qSearch = U.$('pagSearch').value; updatePagList(); });
+        U.$('pagSortSel').addEventListener('change', () => { sortBy = U.$('pagSortSel').value; updatePagList(); });
+        pane.querySelectorAll('[data-pfi]').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.pfi; updatePagList(); }));
         U.$('btnPagLibero').addEventListener('click', () => openRegistraPagamentoModal({}, ctx, () => renderPagamenti(root, ctx)));
-        pane.querySelectorAll('[data-open-pag]').forEach((rowEl) => rowEl.addEventListener('click', (e) => {
-          if (e.target && e.target.closest('a, button, .as-action-btns, .as-wa-btn, .as-call-btn')) return;
-          const g = giocatori.find((x) => x.isc.idIscrizione === rowEl.dataset.openPag);
-          if (!g) return;
-          rowEl.classList.add('as-row-loading');
-          setTimeout(() => {
-            openSchedaPagamentiGiocatore(g);
-            rowEl.classList.remove('as-row-loading');
-          }, 60);
-        }));
+        updatePagList();
       } else {
         pane.innerHTML = `
           <div class="card">
@@ -1590,5 +1971,5 @@
     draw();
   }
 
-  window.AS_FASE3 = { openRegistraPagamentoModal, openModificaRicevutaModal, renderPagamenti, renderMateriale, renderEconomia };
+  window.AS_FASE3 = { openRegistraPagamentoModal, openModificaRicevutaModal, openInviaRicevutaEmailModal, renderPagamenti, renderMateriale, renderEconomia };
 })();

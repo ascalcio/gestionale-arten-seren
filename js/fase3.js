@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v5.2.2-fase3.8)
+ * ASD Arten Seren Calcio (v5.3.0-fase3.9)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -646,7 +646,14 @@
 
   async function triggerStornoPagamento(idPagamento, numeroRicevuta, ctx, onDone) {
     if (!isDirezione(ctx)) { U.toast('Solo la Direzione può stornare/annullare una ricevuta.'); return; }
-    const motivo = prompt(`Motivo dello storno / annullamento della ricevuta ${numeroRicevuta || ''} (obbligatorio):\n\nL'iscrizione o l'ordine tornerà subito "da pagare" e potrai emettere una nuova ricevuta.`);
+    const motivo = await U.promptModal({
+      title: `Storna / Annulla ${numeroRicevuta || 'Ricevuta'}`,
+      message: 'L\'iscrizione o l\'ordine tornerà subito "da pagare" e potrai emettere una nuova ricevuta.',
+      label: 'Motivo dello storno (obbligatorio)',
+      placeholder: 'es. Errore importo / intestatario',
+      confirmText: 'Storna Ricevuta',
+      danger: true
+    });
     if (!motivo || !motivo.trim()) return;
     const r = await window.AS_API.callApi('pagamenti.annulla', { idPagamento, motivo: motivo.trim() });
     U.toast(r.ok ? r.message : r.error);
@@ -1066,10 +1073,15 @@
                 <tbody>
                   ${listino.map((m) => `
                     <tr>
-                      <td><strong>${U.esc(m.nomeVoce)}</strong><div class="muted" style="font-size:11px;">${U.esc(m.idVoce)} · ${U.esc(m.tipoVoce)}</div></td>
+                      <td>
+                        <strong>${U.esc(m.nomeVoce)}</strong>
+                        <div class="muted" style="font-size:11px;">
+                          ${U.esc(m.idVoce)} · ${U.esc(m.tipoVoce)}${Array.isArray(m.articoliInclusi) && m.articoliInclusi.length ? ` · <span style="color:#FFA347;">${m.articoliInclusi.length} capi inclusi</span>` : ''}
+                        </div>
+                      </td>
                       <td class="mono"><strong>${U.euro(m.prezzoVendita)}</strong></td>
                       <td>${m.gratuitoPrimaSquadra ? '<span class="badge badge-ok">Gratuito</span>' : '<span class="muted">A pagamento</span>'}</td>
-                      ${isDirezione(ctx) ? `<td><button type="button" class="btn btn-secondary btn-sm" data-edit-prz="${U.esc(m.idVoce)}">Modifica €</button></td>` : ''}
+                      ${isDirezione(ctx) ? `<td><button type="button" class="btn btn-secondary btn-sm" data-edit-prz="${U.esc(m.idVoce)}">Modifica</button></td>` : ''}
                     </tr>`).join('')}
                 </tbody>
               </table>
@@ -1111,6 +1123,10 @@
                     <span>Gratuito per 1ª Squadra</span>
                   </label>
                 </div>
+                <div id="lvKitWrap" class="hidden" style="grid-column:1 / -1;">
+                  <label class="label-sm">Capi inclusi nel Kit (uno per riga o separati da virgola — per checklist consegna)</label>
+                  <textarea class="input input-sm" id="lvCapi" rows="3" placeholder="es. MAGLIETTA ALLENAMENTO&#10;PANTALONCINO&#10;CALZINI&#10;FELPA&#10;KWAY&#10;BORSONE"></textarea>
+                </div>
                 <div style="grid-column:1 / -1;">
                   <label class="label-sm">Note (opzionali)</label>
                   <input class="input input-sm" id="lvNote" placeholder="es. Givova nero/arancio fluo">
@@ -1124,6 +1140,9 @@
               footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="lvSaveBtn">Salva nel Listino</button>'
             });
             if (!m) return;
+            U.$('lvTipo').addEventListener('change', () => {
+              U.$('lvKitWrap').classList.toggle('hidden', U.$('lvTipo').value !== 'KIT');
+            });
             U.$('lvSaveBtn').addEventListener('click', async () => {
               const nome = U.$('lvNome').value.trim().toUpperCase();
               const prezzo = parseFloat(String(U.$('lvPrezzo').value).replace(',', '.'));
@@ -1139,6 +1158,7 @@
                 prezzoVendita: prezzo,
                 destinatari: U.$('lvDest').value,
                 gratuitoPrimaSquadra: U.$('lvGratuito').checked,
+                articoliInclusi: U.$('lvTipo').value === 'KIT' ? U.$('lvCapi').value : '',
                 note: U.$('lvNote').value.trim()
               });
               btn.disabled = false; btn.textContent = 'Salva nel Listino';
@@ -1148,13 +1168,64 @@
           });
         }
 
-        pane.querySelectorAll('[data-edit-prz]').forEach((b) => b.addEventListener('click', async () => {
+        pane.querySelectorAll('[data-edit-prz]').forEach((b) => b.addEventListener('click', () => {
           const item = listino.find((x) => x.idVoce === b.dataset.editPrz);
-          const nuovo = prompt(`Nuovo prezzo (€) per ${item.nomeVoce}:`, item.prezzoVendita);
-          if (nuovo === null) return;
-          const r = await window.AS_API.callApi('listino.updatePrezzo', { idVoce: item.idVoce, prezzoVendita: parseFloat(nuovo.replace(',', '.')) });
-          U.toast(r.ok ? r.message : r.error);
-          if (r.ok) renderMateriale(root, ctx);
+          if (!item) return;
+          const isKit = item.tipoVoce === 'KIT';
+          const capiInit = (item.articoliInclusi || []).join('\n');
+          const bodyHtml = `
+            <div class="grid cols-2">
+              <div style="grid-column:1 / -1;">
+                <label class="label-sm">Nome articolo / kit *</label>
+                <input class="input input-sm" id="edLvNome" value="${U.esc(item.nomeVoce)}" style="text-transform:uppercase;">
+              </div>
+              <div>
+                <label class="label-sm">Prezzo di vendita (€) *</label>
+                <input type="number" step="0.01" min="0" class="input input-sm" id="edLvPrezzo" value="${Number(item.prezzoVendita || 0).toFixed(2)}">
+              </div>
+              <div style="display:flex;align-items:flex-end;">
+                <label class="toggle-pill" style="width:100%;">
+                  <input type="checkbox" id="edLvGrat" ${item.gratuitoPrimaSquadra ? 'checked' : ''}>
+                  <span>Gratuito per 1ª Squadra</span>
+                </label>
+              </div>
+              ${isKit ? `
+              <div style="grid-column:1 / -1;">
+                <label class="label-sm">Capi inclusi nel Kit (uno per riga — usati nella checklist consegna)</label>
+                <textarea class="input input-sm" id="edLvCapi" rows="5" placeholder="MAGLIETTA ALLENAMENTO&#10;PANTALONCINO&#10;CALZINI...">${U.esc(capiInit)}</textarea>
+              </div>` : ''}
+              <div style="grid-column:1 / -1;">
+                <label class="label-sm">Note</label>
+                <input class="input input-sm" id="edLvNote" value="${U.esc(item.note || '')}">
+              </div>
+            </div>
+          `;
+          const m = U.openModal({
+            title: `Modifica ${item.idVoce}`,
+            subtitle: item.tipoVoce,
+            bodyHtml,
+            footerHtml: '<button type="button" class="btn btn-secondary btn-sm" id="edLvCancel">Annulla</button><button type="button" class="btn btn-primary btn-sm" id="edLvSave">Salva modifiche</button>'
+          });
+          if (!m) return;
+          U.$('edLvCancel').addEventListener('click', m.close);
+          U.$('edLvSave').addEventListener('click', async () => {
+            const prezzo = parseFloat(String(U.$('edLvPrezzo').value).replace(',', '.'));
+            if (isNaN(prezzo) || prezzo < 0) { U.toast('Inserisci un prezzo valido.'); return; }
+            const btn = U.$('edLvSave');
+            btn.disabled = true; btn.textContent = 'Salvataggio...';
+            const payload = {
+              idVoce: item.idVoce,
+              nomeVoce: U.$('edLvNome').value.trim().toUpperCase(),
+              prezzoVendita: prezzo,
+              gratuitoPrimaSquadra: U.$('edLvGrat').checked,
+              note: U.$('edLvNote').value.trim()
+            };
+            if (isKit && U.$('edLvCapi')) payload.articoliInclusi = U.$('edLvCapi').value;
+            const r = await window.AS_API.callApi('listino.updatePrezzo', payload);
+            btn.disabled = false; btn.textContent = 'Salva modifiche';
+            U.toast(r.ok ? r.message : r.error);
+            if (r.ok) { m.close(); renderMateriale(root, ctx); }
+          });
         }));
       }
     }
@@ -1772,8 +1843,15 @@
       }));
 
       const bWa = U.$('popWaAllBtn');
-      if (bWa) bWa.addEventListener('click', () => {
-        const phone = tel || prompt('Numero di telefono WhatsApp:', '');
+      if (bWa) bWa.addEventListener('click', async () => {
+        const phone = tel || await U.promptModal({
+          title: 'Promemoria WhatsApp',
+          message: 'Nessun numero salvato in anagrafica. Inserisci il numero WhatsApp:',
+          label: 'Telefono',
+          placeholder: 'es. 3401234567',
+          inputmode: 'tel',
+          confirmText: 'Apri WhatsApp'
+        });
         if (!phone) return;
         const url = U.makeWhatsAppUrl(phone, waMsg);
         if (url) {
@@ -1901,10 +1979,11 @@
                       ${g.totResiduo > 0 ? `<strong class="mono" style="color:#FBBF24;">Residuo tot: ${U.euro(g.totResiduo)}</strong>` : '<span style="color:#4ADE80;font-weight:700;">Tutto saldato</span>'}
                     </div>
                   </div>
-                  ${(tel || waUrl) ? `<div class="as-action-btns" onclick="event.stopPropagation()">
-                    ${cleanTelHrefF3(tel) ? `<a href="${cleanTelHrefF3(tel)}" class="as-call-btn" title="Chiama" onclick="event.stopPropagation(); return confirm('Vuoi chiamare ${U.esc(r.nomeCompleto)} (${U.esc(tel)})?');">${CALL_SVG_F3}</a>` : ''}
+                  <div class="as-action-btns" onclick="event.stopPropagation()">
+                    ${g.totResiduo > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-quick-inc="${U.esc(r.idIscrizione)}" style="padding:5px 9px;font-size:11px;">Incassa</button>` : ''}
+                    ${cleanTelHrefF3(tel) ? `<a href="${cleanTelHrefF3(tel)}" class="as-call-btn" title="Chiama" data-call-nome="${U.esc(r.nomeCompleto)}" data-call-tel="${U.esc(tel)}" onclick="return window.AS_UTILS.confirmCall(event, this.dataset.callNome, this.dataset.callTel);">${CALL_SVG_F3}</a>` : ''}
                     ${waUrl ? `<a href="${waUrl}" ${isMobileDeviceF3() ? '' : 'target="_blank" rel="noopener"'} class="as-wa-btn" title="Promemoria WhatsApp" onclick="event.stopPropagation()">${WA_SVG_F3}</a>` : ''}
-                  </div>` : ''}
+                  </div>
                 </div>
                 <div class="as-badges-wrap">
                   <span class="as-sem ${g.semIsc.cls}"><span class="as-sem-dot"></span>${U.esc(g.semIsc.label)}</span>
@@ -1915,6 +1994,36 @@
               </div>`;
           }).join('');
 
+          box.querySelectorAll('[data-quick-inc]').forEach((btn) => btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            const g = giocatori.find((x) => x.isc.idIscrizione === btn.dataset.quickInc);
+            if (!g) return;
+            const r = g.isc;
+            if (g.resIsc > 0) {
+              openRegistraPagamentoModal({
+                idAtleta: r.idAtleta, idIscrizione: r.idIscrizione, nomeAtleta: r.nomeCompleto,
+                tipoRicevuta: 'ISCRIZIONE_SOCIETA', importoSuggerito: g.resIsc,
+                intestatario: r.intestatarioSuggerito, cfIntestatario: r.cfSuggerito,
+                indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita,
+                genitori: r.genitoriContatti || [],
+                atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) }
+              }, ctx, () => renderPagamenti(root, ctx));
+            } else {
+              const ord = g.ordAtl.find((o) => Number(o.residuoFamiglia || 0) > 0);
+              if (ord) {
+                openRegistraPagamentoModal({
+                  idAtleta: ord.idAtleta, idOrdine: ord.idOrdine, nomeAtleta: r.nomeCompleto,
+                  tipoRicevuta: 'ACQUISTO_MATERIALE', intestatario: r.intestatarioSuggerito || r.nomeCompleto,
+                  cfIntestatario: r.cfSuggerito, indirizzoIntestatario: r.indirizzoSuggerito, email: r.emailSuggerita || '',
+                  genitori: r.genitoriContatti || ord.genitoriContatti || [],
+                  atletaDati: { nomeCompleto: r.nomeCompleto, codiceFiscale: r.cfAtleta || '', indirizzoCompleto: r.indirizzoAtleta || '', email: r.emailAtleta || '', minorenne: Boolean(r.minorenne) },
+                  importoSuggerito: ord.residuoFamiglia, causale: `Materiale sportivo: ${ord.descrizione} (x${ord.quantita})`
+                }, ctx, () => renderPagamenti(root, ctx));
+              } else {
+                openSchedaPagamentiGiocatore(g);
+              }
+            }
+          }));
           box.querySelectorAll('[data-open-pag]').forEach((rowEl) => rowEl.addEventListener('click', (e) => {
             if (e.target && e.target.closest('a, button, .as-action-btns, .as-wa-btn, .as-call-btn')) return;
             const g = giocatori.find((x) => x.isc.idIscrizione === rowEl.dataset.openPag);

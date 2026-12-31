@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.2.2-fase2)
+ * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.3.0-fase2)
  * ASD Arten Seren Calcio: Anagrafiche, Iscrizioni, Visite Mediche, Famiglie & Documenti Drive privati.
  * Aggiornamento v2.1.2:
  *  - Cittadinanza e Nazione di nascita (con supporto estero EE).
@@ -513,7 +513,7 @@
               </div>
             </div>
             ${(tel || waUrl) ? `<div class="as-action-btns" onclick="event.stopPropagation()">
-              ${cleanTelHref(tel) ? `<a href="${cleanTelHref(tel)}" class="as-call-btn" title="Chiama" onclick="event.stopPropagation(); return confirm('Vuoi chiamare ${U.esc(a.cognome + ' ' + a.nome)} (${U.esc(tel)})?');">${CALL_SVG_ICON}</a>` : ''}
+              ${cleanTelHref(tel) ? `<a href="${cleanTelHref(tel)}" class="as-call-btn" title="Chiama" data-call-nome="${U.esc(a.cognome + ' ' + a.nome)}" data-call-tel="${U.esc(tel)}" onclick="return window.AS_UTILS.confirmCall(event, this.dataset.callNome, this.dataset.callTel);">${CALL_SVG_ICON}</a>` : ''}
               ${waUrl ? `<a href="${waUrl}" ${isMobileDevice() ? '' : 'target="_blank" rel="noopener"'} class="as-wa-btn" title="Invia WhatsApp" onclick="event.stopPropagation()">${WA_SVG_ICON}</a>` : ''}
             </div>` : ''}
           </div>
@@ -1387,8 +1387,15 @@
     const bEmailMod = U.$('btnEmailMod');
     if (bEmailMod) bEmailMod.addEventListener('click', async () => {
       if (!lastGeneratedModDocId) { U.toast('Genera prima il modulo.'); return; }
-      const to = prompt('Inserisci l\'email del genitore/atleta a cui inviare il modulo PDF:', bEmailMod.dataset.mailSug || '');
-      if (!to) return;
+      const to = await U.promptModal({
+        title: 'Invia Modulo di Iscrizione PDF',
+        message: 'Inserisci l\'indirizzo email del genitore o dell\'atleta.',
+        label: 'Email destinatario',
+        defaultValue: bEmailMod.dataset.mailSug || '',
+        inputType: 'email',
+        confirmText: 'Invia Email'
+      });
+      if (!to || !to.trim()) return;
       bEmailMod.disabled = true; bEmailMod.textContent = 'Invio in corso...';
       const r = await window.AS_API.callApi('moduli.inviaEmail', { idDocumento: lastGeneratedModDocId, email: to });
       bEmailMod.disabled = false; bEmailMod.textContent = 'Invia via Email al genitore';
@@ -1601,8 +1608,9 @@
                   </div>
                   <div class="as-crow-right">
                     <span class="as-sem ${vs.cls}"><span class="as-sem-dot"></span>${U.esc(vs.full)}</span>
+                    ${canWrite(ctx) ? `<button type="button" class="btn btn-secondary btn-sm" data-quick-vis12="${U.esc(a.idAtleta)}" title="Rinnova visita +12 mesi da oggi" style="padding:4px 8px;font-size:11px;font-weight:800;">+12m</button>` : ''}
                     ${(getAtletaTel(a) || waVis) ? `<div class="as-action-btns" onclick="event.stopPropagation()">
-                      ${cleanTelHref(getAtletaTel(a)) ? `<a href="${cleanTelHref(getAtletaTel(a))}" class="as-call-btn" title="Chiama" onclick="event.stopPropagation(); return confirm('Vuoi chiamare ${U.esc(a.nomeCompleto || (a.cognome + ' ' + a.nome))} (${U.esc(getAtletaTel(a))})?');">${CALL_SVG_ICON}</a>` : ''}
+                      ${cleanTelHref(getAtletaTel(a)) ? `<a href="${cleanTelHref(getAtletaTel(a))}" class="as-call-btn" title="Chiama" data-call-nome="${U.esc(a.nomeCompleto || (a.cognome + ' ' + a.nome))}" data-call-tel="${U.esc(getAtletaTel(a))}" onclick="return window.AS_UTILS.confirmCall(event, this.dataset.callNome, this.dataset.callTel);">${CALL_SVG_ICON}</a>` : ''}
                       ${waVis ? `<a href="${waVis}" ${isMobileDevice() ? '' : 'target="_blank" rel="noopener"'} class="as-wa-btn" title="Promemoria visita su WhatsApp" onclick="event.stopPropagation()">${WA_SVG_ICON}</a>` : ''}
                     </div>` : ''}
                   </div>
@@ -1613,6 +1621,35 @@
       `;
       U.$('visSortSel').addEventListener('change', () => { filter.sortBy = U.$('visSortSel').value; draw(); });
       root.querySelectorAll('[data-vs]').forEach((b) => b.addEventListener('click', () => { filter.stato = b.dataset.vs; draw(); }));
+      root.querySelectorAll('[data-quick-vis12]').forEach((btn) => btn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const a = visite.find((x) => x.idAtleta === btn.dataset.quickVis12);
+        if (!a) return;
+        const newScad = addMonthsIso(U.todayIsoLocal(), 12);
+        const ok = await U.confirmModal({
+          title: 'Rinnovo Rapido Visita (+12 mesi)',
+          message: `Aggiornare la scadenza della visita (${a.tipoVisita || 'NON AGONISTICA'}) di ${a.nomeCompleto} al ${U.fmtDataIta(newScad)}?`,
+          confirmText: 'Rinnova al ' + U.fmtDataIta(newScad)
+        });
+        if (!ok) return;
+        btn.disabled = true;
+        if (ctx.mode === 'LIVE') {
+          const res = await window.AS_API.callApi('visite.save', {
+            idAtleta: a.idAtleta,
+            tipoCertificato: a.tipoVisita || 'NON AGONISTICA',
+            dataScadenza: newScad,
+            allegati: []
+          });
+          U.toast(res.ok ? (res.message || 'Visita rinnovata!') : res.error);
+          if (res.ok) renderVisite(root, ctx);
+          else btn.disabled = false;
+        } else {
+          a.scadenzaVisita = newScad;
+          a.statoVisita = U.determinaStatoVisitaLocal(newScad, ctx.giorniAlertVisita || 30);
+          U.toast('Visita rinnovata (anteprima).');
+          draw();
+        }
+      }));
       root.querySelectorAll('[data-rin]').forEach((rowEl) => rowEl.addEventListener('click', (e) => {
         if (e.target && e.target.closest('a, button, .as-action-btns, .as-wa-btn, .as-call-btn')) return;
         if (!canWrite(ctx)) return;
@@ -1634,9 +1671,11 @@
   function openNucleoFamiliareModal(g, ctx, onChanged) {
     const figli = g.figli || [];
     const figliAperti = figli.filter((f) => Number(f.residuoFamiglia || 0) > 0 && f.idIscrizione);
-    const totDov = Number(g.totaleDovuto || figli.reduce((s, f) => s + Number(f.importoDovutoFamiglia || 0), 0));
-    const totPag = Number(g.totalePagato || figli.reduce((s, f) => s + Number(f.importoPagato || 0), 0));
-    const totRes = Number(g.totaleResiduo !== undefined ? g.totaleResiduo : figli.reduce((s, f) => s + Number(f.residuoFamiglia || 0), 0));
+    const totDov = Number(g.totaleDovuto || figli.reduce((s, f) => s + Number(f.importoDovutoFamiglia || 0) + Number(f.materialeDovuto || 0), 0));
+    const totPag = Number(g.totalePagato || figli.reduce((s, f) => s + Number(f.importoPagato || 0) + Number(f.materialePagato || 0), 0));
+    const totRes = Number(g.totaleResiduo !== undefined ? g.totaleResiduo : figli.reduce((s, f) => s + Number(f.residuoFamiglia || 0) + Number(f.materialeResiduo || 0), 0));
+    const totResIsc = Number(g.totaleResiduoIscrizioni !== undefined ? g.totaleResiduoIscrizioni : figli.reduce((s, f) => s + Number(f.residuoFamiglia || 0), 0));
+    const totResMat = Number(g.totaleResiduoMateriale !== undefined ? g.totaleResiduoMateriale : figli.reduce((s, f) => s + Number(f.materialeResiduo || 0), 0));
     const indStr = [g.indirizzo, g.cap, g.comune].filter(Boolean).join(' ');
     const curYear = new Date().getFullYear();
     const anniOpts = [curYear, curYear - 1, curYear - 2].map((y) => `<option value="${y}">${y}</option>`).join('');
@@ -1645,7 +1684,8 @@
       <div class="sum-line"><span>Codice Fiscale</span><span class="mono">${U.esc(g.codiceFiscale || '—')}</span></div>
       <div class="sum-line"><span>Contatti</span><span>${U.esc(g.telefono || '—')}${g.email ? ' · ' + U.esc(g.email) : ''}</span></div>
       ${indStr ? `<div class="sum-line"><span>Indirizzo</span><span>${U.esc(indStr)}</span></div>` : ''}
-      <div class="sum-line"><span>Totale Nucleo (Dovuto / Pagato / Residuo)</span><span class="mono">${U.euro(totDov)} · <span style="color:var(--ok);">${U.euro(totPag)}</span> · <strong style="color:${totRes > 0 ? 'var(--warn)' : 'var(--ok)'};">${U.euro(totRes)}</strong></span></div>
+      <div class="sum-line"><span>Saldo Unico Nucleo (Iscr. + Kit)</span><span class="mono">${U.euro(totDov)} · <span style="color:var(--ok);">${U.euro(totPag)}</span> · <strong style="color:${totRes > 0 ? 'var(--warn)' : 'var(--ok)'};">${U.euro(totRes)}</strong></span></div>
+      ${totResMat > 0 ? `<div class="sum-line"><span>Dettaglio residuo aperto</span><span class="mono muted">Iscrizioni: ${U.euro(totResIsc)} · Materiale/Kit: ${U.euro(totResMat)}</span></div>` : ''}
 
       <div class="form-section mt-12">
         <div class="form-section-title">Figli collegati (${figli.length})</div>
@@ -1655,17 +1695,17 @@
               <strong>${U.esc(f.nomeCompleto)}</strong>
               <span class="badge badge-orange" style="margin-left:4px;">${U.esc(f.categoria || '—')}</span>
               ${f.scontoFratelliApplicato ? ' <span class="badge badge-ok">Sconto applicato</span>' : ''}
-              <div class="muted" style="font-size:11.5px;">Dovuto: ${U.euro(f.importoDovutoFamiglia || 0)} · Pagato: ${U.euro(f.importoPagato || 0)}</div>
+              <div class="muted" style="font-size:11.5px;">Iscrizione: ${U.euro(f.importoDovutoFamiglia || 0)} (pag. ${U.euro(f.importoPagato || 0)})${Number(f.materialeDovuto || 0) > 0 ? ` · Materiale: ${U.euro(f.materialeDovuto)} (res. ${U.euro(f.materialeResiduo || 0)})` : ''}</div>
             </div>
-            <div class="mono">
-              ${Number(f.residuoFamiglia || 0) > 0 ? `<strong style="color:var(--warn);">Residuo ${U.euro(f.residuoFamiglia)}</strong>` : '<span class="badge badge-ok">Saldato</span>'}
+            <div class="mono" style="text-align:right;">
+              ${(Number(f.residuoFamiglia || 0) + Number(f.materialeResiduo || 0)) > 0 ? `<strong style="color:var(--warn);">Residuo ${U.euro(Number(f.residuoFamiglia || 0) + Number(f.materialeResiduo || 0))}</strong>` : '<span class="badge badge-ok">Saldato</span>'}
             </div>
           </div>`).join('')}
       </div>
 
       ${canWrite(ctx) && figliAperti.length > 0 ? `
       <div class="form-section mt-12">
-        <div class="form-section-title">Registra Pagamento Unico Famiglia (${figliAperti.length} ${figliAperti.length === 1 ? 'quota aperta' : 'quote aperte'} · ${U.euro(totRes)})</div>
+        <div class="form-section-title">Registra Pagamento Quote Iscrizione Famiglia (${figliAperti.length} ${figliAperti.length === 1 ? 'quota aperta' : 'quote aperte'} · ${U.euro(totResIsc)})</div>
         <div class="grid cols-2">
           <div><label class="label-sm">Data pagamento</label><input type="date" class="input input-sm" id="famPagData" value="${U.todayIsoLocal()}"></div>
           <div><label class="label-sm">Metodo di pagamento</label>
@@ -1679,7 +1719,7 @@
           </div>
         </div>
         <div class="muted mt-4" style="font-size:11.5px;">Salda in un clic tutti i figli con residuo aperto generando una ricevuta PDF ufficiale intestata a <strong>${U.esc(g.nomeCompleto)}</strong> per ciascun atleta.</div>
-        <button type="button" class="btn btn-primary btn-sm mt-8" id="btnFamPagaTutto">Registra Saldo Completo Famiglia (${U.euro(totRes)})</button>
+        <button type="button" class="btn btn-primary btn-sm mt-8" id="btnFamPagaTutto">Registra Saldo Quote Iscrizione (${U.euro(totResIsc)})</button>
         <div id="famPagOut" class="mt-8 hidden"></div>
       </div>` : ''}
 
@@ -1705,7 +1745,12 @@
     const btnPaga = U.$('btnFamPagaTutto');
     if (btnPaga) btnPaga.addEventListener('click', async () => {
       if (ctx.mode !== 'LIVE') { U.toast('Disponibile solo in modalità LIVE.'); return; }
-      if (!confirm(`Registrare il saldo completo di ${U.euro(totRes)} per ${figliAperti.length} iscrizioni intestate a ${g.nomeCompleto}?`)) return;
+      const okFam = await U.confirmModal({
+        title: 'Conferma Saldo Quote Famiglia',
+        message: `Registrare il saldo di ${U.euro(totResIsc)} per ${figliAperti.length} iscrizioni intestate a ${g.nomeCompleto}?`,
+        confirmText: 'Registra e Genera PDF'
+      });
+      if (!okFam) return;
       btnPaga.disabled = true; btnPaga.textContent = 'Generazione ricevute...';
       const dataPag = U.$('famPagData').value || U.todayIsoLocal();
       const met = U.$('famPagMet').value;
@@ -1741,7 +1786,7 @@
       } else {
         out.className = 'alert alert-err mt-8';
         out.textContent = errLast || 'Nessuna ricevuta generata.';
-        btnPaga.textContent = `Registra Saldo Completo Famiglia (${U.euro(totRes)})`;
+        btnPaga.textContent = `Registra Saldo Quote Iscrizione (${U.euro(totResIsc)})`;
       }
     });
 
@@ -1804,7 +1849,7 @@
                   <td>${U.esc(g.telefono || '—')} ${wa ? `<a href="${wa}" target="_blank" rel="noopener" class="btn-wa-icon" title="Apri WhatsApp" style="display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:#25D366;color:#fff;text-decoration:none;vertical-align:middle;margin-left:4px;">${WA_SVG_ICON}</a>` : ''}<div class="muted" style="font-size:11.5px;">${U.esc(g.email || '')}</div></td>
                   <td>
                     ${(g.figliCount || 0) >= 2 ? `<span class="badge badge-orange">${g.figliCount} fratelli</span> ` : ''}${U.esc(nomi || '—')}
-                    <div class="mono" style="font-size:11.5px;margin-top:3px;">${resFam > 0 ? `<strong style="color:var(--warn);">Residuo famiglia: ${U.euro(resFam)}</strong>` : '<span style="color:var(--ok);">Tutto saldato</span>'}</div>
+                    <div class="mono" style="font-size:11.5px;margin-top:3px;">${resFam > 0 ? `<strong style="color:var(--warn);">Residuo totale: ${U.euro(resFam)}</strong>${Number(g.totaleResiduoMateriale || 0) > 0 ? ` <span class="muted">(Iscr. ${U.euro(g.totaleResiduoIscrizioni || 0)} + Kit ${U.euro(g.totaleResiduoMateriale)})</span>` : ''}` : '<span style="color:var(--ok);">Tutto saldato</span>'}</div>
                   </td>
                   <td><button type="button" class="btn btn-secondary btn-sm" data-open-fam="${U.esc(g.idGenitore)}">Scheda / 730</button></td>
                 </tr>`;

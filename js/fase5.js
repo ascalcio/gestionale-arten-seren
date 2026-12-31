@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 5 — Suite Pro Completa (v5.2.1)
+ * Modulo Frontend Fase 5 — Suite Pro Completa (v5.3.0)
  * ASD Arten Seren Calcio:
  *  1. Hub Comunicazioni & Broadcast WhatsApp (Visite, Saldi, Compleanni, Rubrica/CCN per categoria)
  *  2. Fabbisogno Fornitore aggregato per Taglia + Segna tutti come ORDINATO
@@ -63,7 +63,7 @@
   // 1. HUB COMUNICAZIONI & BROADCAST WHATSAPP
   // ===========================================================================
   async function renderComunicazioni(root, ctx) {
-    root.innerHTML = '<div class="card"><div class="muted">Caricamento Hub Comunicazioni...</div></div>';
+    root.innerHTML = U.skeletonHtml ? U.skeletonHtml(4) : '<div class="card"><div class="muted">Caricamento Hub Comunicazioni...</div></div>';
     if (ctx.mode !== 'LIVE') {
       root.innerHTML = '<div class="alert alert-info">Hub Comunicazioni operativo in modalità LIVE.</div>';
       return;
@@ -83,6 +83,21 @@
       templates: Object.assign({}, DEFAULT_TEMPLATES)
     };
 
+    const SOLLECITI_KEY = 'as_f5_solleciti_v1';
+    function getSollecitiMap() {
+      try { return JSON.parse(localStorage.getItem(SOLLECITI_KEY) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function markSollecitato(tabName, idAtleta) {
+      if (!idAtleta) return;
+      const map = getSollecitiMap();
+      map[tabName + '::' + idAtleta] = U.todayIsoLocal();
+      try { localStorage.setItem(SOLLECITI_KEY, JSON.stringify(map)); } catch (_) {}
+    }
+    function clearSollecitiTab(tabName) {
+      const map = getSollecitiMap();
+      Object.keys(map).forEach((k) => { if (k.indexOf(tabName + '::') === 0) delete map[k]; });
+      try { localStorage.setItem(SOLLECITI_KEY, JSON.stringify(map)); } catch (_) {}
+    }
     const cats = Array.from(new Set((data.rubrica || []).map((x) => x.categoria).filter(Boolean))).sort();
 
     function draw() {
@@ -120,11 +135,22 @@
         </div>
 
         <div class="card mt-12">
-          <h3 class="card-title">Destinatari (${list.length})</h3>
-          ${list.length === 0 ? '<div class="muted" style="font-size:13px;">Nessun destinatario in questa lista.</div>' : list.map((row, idx) => `
+          <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
+            <h3 class="card-title" style="margin:0;">Destinatari (${list.length})</h3>
+            ${list.some((row) => getSollecitiMap()[S.tab + '::' + row.idAtleta]) ? '<button type="button" class="btn btn-secondary btn-sm" id="cResetSolBtn" style="font-size:11px;">Azzera segni sollecito</button>' : ''}
+          </div>
+          ${list.length === 0 ? '<div class="muted" style="font-size:13px;">Nessun destinatario in questa lista.</div>' : (() => {
+            const solMap = getSollecitiMap();
+            return list.map((row, idx) => {
+              const dtSol = solMap[S.tab + '::' + row.idAtleta];
+              const dtLbl = dtSol ? (dtSol.slice(8, 10) + '/' + dtSol.slice(5, 7)) : '';
+              return `
             <div class="row-item mt-8" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
               <div style="min-width:0;flex:1;">
-                <div style="font-weight:800;font-size:13px;">${U.esc(row.atleta)} <span class="badge badge-muted">${U.esc(row.categoria)}</span></div>
+                <div style="font-weight:800;font-size:13px;">
+                  ${U.esc(row.atleta)} <span class="badge badge-muted">${U.esc(row.categoria)}</span>
+                  ${dtLbl ? ` <span class="badge badge-ok" style="font-size:10px;">✓ Sollecitato ${dtLbl}</span>` : ''}
+                </div>
                 <div class="muted" style="font-size:11.5px;">
                   Contatto: ${U.esc(row.nomeContatto || '—')} · Tel: ${U.esc(row.telefono || 'Mancante')}
                   ${row.dettaglio ? ` · <strong style="color:#FFA347;">${U.esc(row.dettaglio)}</strong>` : ''}
@@ -133,8 +159,9 @@
               <div class="flex gap-8">
                 <button type="button" class="btn btn-primary btn-sm" data-c-wa="${idx}" style="background:#25D366;border-color:#25D366;color:#fff;" ${!row.telefono ? 'disabled' : ''}>WhatsApp</button>
               </div>
-            </div>
-          `).join('')}
+            </div>`;
+            }).join('');
+          })()}
         </div>
       `;
 
@@ -154,11 +181,16 @@
         navigator.clipboard.writeText(mails.join(', ')).then(() => U.toast(`Copiate ${mails.length} email (pronte per CCN)!`));
       });
 
+      const btnRstSol = U.$('cResetSolBtn');
+      if (btnRstSol) btnRstSol.addEventListener('click', () => { clearSollecitiTab(S.tab); draw(); });
+
       root.querySelectorAll('[data-c-wa]').forEach((b) => b.addEventListener('click', () => {
         const row = list[parseInt(b.dataset.cWa, 10)];
         if (!row) return;
+        markSollecitato(S.tab, row.idAtleta);
         const msg = applyTemplate(S.templates[S.tab], row);
         openExternalUrl(buildWaLink(row.telefono, msg));
+        draw();
       }));
     }
 
@@ -169,7 +201,7 @@
   // 2. SUITE PRO: FABBISOGNO FORNITORE, PRE-ISCRIZIONI, EXPORT CSV, CAMBIO STAGIONE
   // ===========================================================================
   async function renderStrumentiPro(root, ctx) {
-    root.innerHTML = '<div class="card"><div class="muted">Caricamento Strumenti Pro...</div></div>';
+    root.innerHTML = U.skeletonHtml ? U.skeletonHtml(4) : '<div class="card"><div class="muted">Caricamento Strumenti Pro...</div></div>';
     if (ctx.mode !== 'LIVE') {
       root.innerHTML = '<div class="alert alert-info">Strumenti Pro operativi in modalità LIVE.</div>';
       return;
@@ -267,7 +299,7 @@
 
       const btnMark = U.$('f5MarkOrdBtn');
       if (btnMark) btnMark.addEventListener('click', async () => {
-        if (!confirm(`Segnare tutti i ${f.totaleOrdiniRichiesti} ordini richiesti come ORDINATO al fornitore?`)) return;
+        if (!(await U.confirmModal({ title: 'Conferma Ordine Fornitore', message: `Segnare tutti i ${f.totaleOrdiniRichiesti} ordini richiesti come ORDINATO al fornitore?`, confirmText: 'Segna ORDINATO' }))) return;
         btnMark.disabled = true;
         const r = await window.AS_API.callApi('fase5.segnaFabbisognoOrdinato', { stagione: ctx.stagioneAttiva, ordiniIds: f.ordiniIds });
         U.toast(r.ok ? r.message : r.error);
@@ -328,12 +360,23 @@
       body.querySelectorAll('[data-pre-ok]').forEach((b) => b.addEventListener('click', async () => {
         const p = inAttesa.find((x) => x.idPreiscrizione === b.dataset.preOk);
         if (!p) return;
-        const cat = prompt('Conferma categoria per ' + p.nomeCompleto + ':', p.categoriaRichiesta || 'PRIMI CALCI');
-        if (!cat) return;
+        const cat = await U.promptModal({
+          title: 'Approva Pre-iscrizione',
+          message: `Conferma la categoria di inserimento per ${p.nomeCompleto}:`,
+          label: 'Categoria',
+          defaultValue: p.categoriaRichiesta || 'PRIMI CALCI',
+          confirmText: 'Approva e Iscrivi'
+        });
+        if (!cat || !cat.trim()) return;
         b.disabled = true;
-        let r = await window.AS_API.callApi('fase5.approvaPreiscrizione', { idPreiscrizione: p.idPreiscrizione, categoria: cat.toUpperCase(), confermaDuplicato: false });
+        let r = await window.AS_API.callApi('fase5.approvaPreiscrizione', { idPreiscrizione: p.idPreiscrizione, categoria: cat.trim().toUpperCase(), confermaDuplicato: false });
         if (!r.ok && r.code === 'DUPLICATE_FOUND') {
-          const force = confirm((r.error || 'Possibile atleta già presente in archivio.') + '\n\nVuoi creare comunque una nuova scheda atleta?');
+          const force = await U.confirmModal({
+            title: 'Possibile Duplicato Rilevato',
+            message: (r.error || 'Possibile atleta già presente in archivio.') + '\n\nVuoi creare comunque una nuova scheda atleta?',
+            confirmText: 'Crea comunque',
+            danger: true
+          });
           if (force) {
             r = await window.AS_API.callApi('fase5.approvaPreiscrizione', { idPreiscrizione: p.idPreiscrizione, categoria: cat.toUpperCase(), confermaDuplicato: true });
           } else {
@@ -347,7 +390,7 @@
       }));
 
       body.querySelectorAll('[data-pre-no]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm('Rifiutare/archiviare questa pre-iscrizione?')) return;
+        if (!(await U.confirmModal({ title: 'Rifiuta Pre-iscrizione', message: 'Rifiutare e archiviare questa richiesta di pre-iscrizione?', confirmText: 'Rifiuta', danger: true }))) return;
         const r = await window.AS_API.callApi('fase5.rifiutaPreiscrizione', { idPreiscrizione: b.dataset.preNo });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { S.preData = null; draw(); }
@@ -459,9 +502,18 @@
       `;
 
       U.$('genNextStagBtn').addEventListener('click', async () => {
-        const attiva = confirm(`Vuoi generare la nuova stagione ${nextStag} (+1 anno su tutte le categorie)?\n\nPremi OK per procedere.`);
+        const attiva = await U.confirmModal({
+          title: `Genera Stagione ${nextStag}`,
+          message: `Vuoi generare la nuova stagione ${nextStag} spostando tutte le annate FIGC e le regole fuori quota di +1 anno?`,
+          confirmText: 'Continua'
+        });
         if (!attiva) return;
-        const switchNow = confirm(`Vuoi anche impostare SUBITO ${nextStag} come STAGIONE ATTIVA del gestionale?\n(Annulla = la crea soltanto, lasciando attiva ${sd.stagioneAttiva})`);
+        const switchNow = await U.confirmModal({
+          title: 'Attivazione Immediata?',
+          message: `Vuoi anche impostare SUBITO ${nextStag} come STAGIONE ATTIVA del gestionale?\n(Annulla = la crea soltanto, lasciando attiva ${sd.stagioneAttiva})`,
+          confirmText: 'Sì, attiva subito',
+          cancelText: 'No, crea soltanto'
+        });
         const btn = U.$('genNextStagBtn');
         btn.disabled = true; btn.textContent = 'Generazione...';
         const r = await window.AS_API.callApi('fase5.generaNuovaStagione', { stagioneBase: sd.stagioneAttiva, nuovaStagione: nextStag, attivaSubito: switchNow });

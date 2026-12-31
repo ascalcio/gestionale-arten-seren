@@ -224,7 +224,7 @@
     $('topbarMeta').textContent = `Stagione ${state.stagioneAttiva} · ${state.user.nomeCompleto}`;
 
     const root = $('viewRoot');
-    root.innerHTML = '<div class="card muted">Caricamento...</div>';
+    root.innerHTML = window.AS_UTILS && window.AS_UTILS.skeletonHtml ? window.AS_UTILS.skeletonHtml(4) : '<div class="card muted">Caricamento...</div>';
 
     const f2Ctx = { mode: state.mode, user: state.user, perms: state.perms, categorie: state.categorie, regoleFuoriQuota: state.regoleFuoriQuota, giorniAlertVisita: state.giorniAlertVisita, stagioneAttiva: state.stagioneAttiva, navOpts: navOpts || null };
     if (viewId === 'dashboard') return renderDashboard(root);
@@ -682,10 +682,17 @@
 
     root.querySelectorAll('[data-reset-pin]').forEach((b) => {
       b.addEventListener('click', async () => {
-        const nuovoPin = prompt('Inserisci il nuovo PIN numerico (minimo 6 cifre):');
-        if (!nuovoPin) return;
+        const nuovoPin = await window.AS_UTILS.promptModal({
+          title: 'Reset PIN Utente',
+          message: 'Inserisci il nuovo PIN numerico (minimo 6 cifre).',
+          label: 'Nuovo PIN',
+          placeholder: 'es. 123456',
+          inputmode: 'numeric',
+          confirmText: 'Aggiorna PIN'
+        });
+        if (!nuovoPin || !nuovoPin.trim()) return;
         if (state.mode !== 'LIVE') { toast('Modalità anteprima: reset PIN simulato.'); return; }
-        const res = await window.AS_API.callApi('utenti.resetPin', { idUtente: b.dataset.resetPin, nuovoPin });
+        const res = await window.AS_API.callApi('utenti.resetPin', { idUtente: b.dataset.resetPin, nuovoPin: nuovoPin.trim() });
         toast(res.ok ? res.message : res.error);
       });
     });
@@ -839,6 +846,7 @@
         <div class="sum-line"><span>Ruolo</span><span class="badge badge-orange">${esc(state.user.ruolo)}</span></div>
         <div class="sum-line"><span>Qualifica</span><span>${esc(state.user.qualifica || '—')}</span></div>
         <div class="sum-line"><span>Email</span><span>${esc(state.user.email)}</span></div>
+        <div class="sum-line"><span>Versione App</span><span class="badge badge-muted mono">v${esc((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '5.3.0')}</span></div>
       </div>
 
       <div class="card mt-12">
@@ -877,9 +885,49 @@
   }
 
   // ---------------- BOOTSTRAP ----------------
+  function showUpdateAvailableBanner() {
+    if (document.getElementById('asSwUpdateBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'asSwUpdateBar';
+    bar.className = 'as-update-bar';
+    bar.innerHTML = '<span>Nuova versione disponibile</span><button type="button" class="btn btn-primary btn-sm" id="asSwReloadBtn">Aggiorna ora</button>';
+    document.body.appendChild(bar);
+    const btn = $('asSwReloadBtn');
+    if (btn) btn.addEventListener('click', () => window.location.reload());
+  }
+
   function init() {
+    const verEl = $('sideVersionTag');
+    if (verEl) verEl.textContent = 'v' + ((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '5.3.0');
+
+    const refBtn = $('globalRefreshBtn');
+    if (refBtn) {
+      refBtn.addEventListener('click', () => {
+        if (window.AS_API && window.AS_API.clearCache) window.AS_API.clearCache();
+        toast('Aggiornamento dati...');
+        if (state.user && state.activeView) navigate(state.activeView);
+      });
+    }
+
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      let hadController = Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (hadController) showUpdateAvailableBanner();
+        hadController = true;
+      });
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.addEventListener('updatefound', () => {
+            const nw = reg.installing;
+            if (!nw) return;
+            nw.addEventListener('statechange', () => {
+              if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+                showUpdateAvailableBanner();
+              }
+            });
+          });
+        })
+        .catch(() => {});
     }
     window.addEventListener('online', updateBanner);
     window.addEventListener('offline', updateBanner);

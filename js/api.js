@@ -1,5 +1,5 @@
 /**
- * Client API CORS-safe verso Google Apps Script (POST text/plain) — v5.0.0
+ * Client API CORS-safe verso Google Apps Script (POST text/plain) — v5.3.0
  * Include Cache istantanea in sessionStorage (0 ms cambio pagina) con invalidazione automatica
  * su ogni azione di scrittura e aggiornamento in sottofondo (stale-while-revalidate).
  */
@@ -18,6 +18,7 @@
     'listino.list',
     'ordiniMateriale.list',
     'pagamenti.situazioneIscrizioni',
+    'pagamenti.listGlobaleTotali',
     'economia.analytics',
     'tesoreria.get',
     'promemoria.list',
@@ -157,8 +158,15 @@
     const isRead = CACHEABLE_ACTIONS.has(action);
     const forceFresh = Boolean(opts && opts.forceFresh);
 
-    // Qualsiasi operazione di scrittura invalida la cache per garantire dati sempre aggiornati
-    if (!isRead && action !== 'health.ping' && action !== 'auth.me') {
+    const NON_MUTATING = new Set([
+      'health.ping', 'auth.me', 'config.getAdmin', 'utenti.list', 'audit.list',
+      'atleti.get', 'atleti.checkDuplicates', 'documenti.list', 'categorie.list',
+      'pagamenti.listAtleta', 'quote.simulatoreFamiglia', 'quote.simulatoreMateriale',
+      'campo4.giocatoriAppello', 'campo4.storicoGiocatore',
+      'fase5.exportRicevute', 'fase5.exportRosa'
+    ]);
+    // Solo le vere operazioni di scrittura invalidano la cache (aprire una scheda non svuota più le liste!)
+    if (!isRead && !NON_MUTATING.has(action)) {
       clearCache();
     }
 

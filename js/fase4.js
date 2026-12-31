@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.2.1 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.3.0 — Stadium Night Pro Edition)
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -419,7 +419,7 @@
 
   async function renderAreaCampo(root, ctx) {
     injectFase4Css();
-    root.innerHTML = '<div class="card"><div class="muted">Caricamento Area Campo &amp; Mister...</div></div>';
+    root.innerHTML = U.skeletonHtml ? U.skeletonHtml(4) : '<div class="card"><div class="muted">Caricamento Area Campo &amp; Mister...</div></div>';
 
     if (ctx.mode !== 'LIVE') {
       root.innerHTML = '<div class="alert alert-info">L\'Area Campo &amp; Mister è operativa in modalità LIVE collegata a Google Sheets.</div>';
@@ -1017,9 +1017,12 @@
           </div>
         </div>` : ''}
 
-        <div class="subtabs">
-          <button type="button" class="subtab ${S.statsMode === 'squadra' ? 'active' : ''}" data-sm="squadra">Squadra &amp; FIGC</button>
-          <button type="button" class="subtab ${S.statsMode === 'giocatore' ? 'active' : ''}" data-sm="giocatore">Classifica Presenze (${(st.classificaPresenze || []).length})</button>
+        <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
+          <div class="subtabs" style="margin:0;">
+            <button type="button" class="subtab ${S.statsMode === 'squadra' ? 'active' : ''}" data-sm="squadra">Squadra &amp; FIGC</button>
+            <button type="button" class="subtab ${S.statsMode === 'giocatore' ? 'active' : ''}" data-sm="giocatore">Classifica Presenze (${(st.classificaPresenze || []).length})</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4BtnReportPdf">${UI_ICONS.pdf}<span>Report Squadra PDF</span></button>
         </div>
 
         ${S.statsMode === 'squadra' ? `
@@ -1098,6 +1101,54 @@
         U.$('f4DtCat').addEventListener('change', async (e) => { S.filtroCatStats = e.target.value; await loadStats(); drawBody(); });
       }
       body.querySelectorAll('[data-sm]').forEach((b) => b.addEventListener('click', () => { S.statsMode = b.dataset.sm; drawBody(); }));
+      const btnRepPdf = U.$('f4BtnReportPdf');
+      if (btnRepPdf) btnRepPdf.addEventListener('click', async () => {
+        if (!S.partiteData) await loadPartite();
+        const catLbl = st.categoriaRiferimento || S.filtroCatStats || 'TUTTE';
+        const presRows = (st.classificaPresenze || []).map((g, i) => `<tr><td>${i + 1}</td><td><strong>${U.esc(g.nome)}</strong></td><td style="text-align:center;">${g.presenti}/${g.totale}</td><td style="text-align:center;">${g.minuti}'</td><td style="text-align:right;font-weight:800;">${g.percentuale}%</td></tr>`).join('');
+        const exRows = (st.topEsercizi || []).map((e) => `<tr><td>${U.esc(e.nome)}</td><td style="text-align:center;">${e.count}x</td><td style="text-align:right;">${e.minutiStimati}'</td></tr>`).join('');
+        const ps = (S.partiteData && S.partiteData.statsStagione) || { giocate: 0, vinte: 0, pareggiate: 0, perse: 0, golFatti: 0, golSubiti: 0, giocatori: [] };
+        const pRows = (ps.giocatori || []).slice(0, 25).map((g) => `<tr><td><strong>${U.esc(g.nome)}</strong></td><td style="text-align:center;">${g.partite}</td><td style="text-align:center;">${g.minutiTotali}'</td><td style="text-align:center;">${g.mediaMinuti}'</td><td style="text-align:right;">+${g.topCount} / −${g.bassoCount}</td></tr>`).join('');
+        const reportHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8"><style>
+          body{font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#111;margin:20px;}
+          .hdr{border-bottom:3px solid #FF6A00;padding-bottom:8px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:flex-end;}
+          .soc{font-size:16px;font-weight:900;} .sub{font-size:10.5px;color:#555;}
+          .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px;}
+          .kpi{border:1px solid #ddd;border-radius:6px;padding:8px;text-align:center;background:#fafafa;}
+          .kpi .l{font-size:9.5px;color:#555;text-transform:uppercase;} .kpi .v{font-size:16px;font-weight:900;color:#FF6A00;margin-top:2px;}
+          h3{font-size:12px;background:#141619;color:#FF8A2B;padding:5px 9px;margin:12px 0 6px;border-left:4px solid #FF6A00;}
+          table{width:100%;border-collapse:collapse;margin-bottom:8px;} th,td{border:1px solid #ddd;padding:5px 6px;font-size:10.5px;text-align:left;}
+          th{background:#f3f4f6;font-weight:800;}
+        </style></head><body>
+          <div class="hdr"><div><div class="soc">ASD ARTEN SEREN CALCIO — REPORT STATO SQUADRA</div><div class="sub">Categoria: <strong>${U.esc(catLbl)}</strong> · Stagione ${U.esc(init.stagioneAttiva || '')} · Generato il ${U.fmtDataIta(oggi)}</div></div></div>
+          <div class="kpis">
+            <div class="kpi"><div class="l">Sedute</div><div class="v">${st.totaleSedute}</div></div>
+            <div class="kpi"><div class="l">Minuti Totali</div><div class="v">${st.minutiTotali}'</div></div>
+            <div class="kpi"><div class="l">Media Seduta</div><div class="v">${st.durataMediaSeduta}'</div></div>
+            <div class="kpi"><div class="l">Presenze Medie</div><div class="v">${st.mediaPresenzePerc}%</div></div>
+          </div>
+          <h3>1. Equilibrio 4 Fasi FIGC (Target vs Effettivo — ultime ${st.seduteMesocicloCount || 0} sedute)</h3>
+          <table><thead><tr><th>Fase</th><th>Target FIGC</th><th>Effettivo</th><th>Scostamento</th></tr></thead><tbody>
+            ${colsPaired.map(([lbl, targ, real]) => `<tr><td><strong>${lbl}</strong></td><td>${targ}%</td><td>${real}%</td><td>${real - targ >= 0 ? '+' : ''}${real - targ}%</td></tr>`).join('')}
+          </tbody></table>
+          <h3>2. Classifica Presenze Allenamenti (${(st.classificaPresenze || []).length} atleti)</h3>
+          ${presRows ? `<table><thead><tr><th style="width:28px;">#</th><th>Atleta</th><th style="text-align:center;">Presenze</th><th style="text-align:center;">Minuti</th><th style="text-align:right;">%</th></tr></thead><tbody>${presRows}</tbody></table>` : '<p>Nessun dato presenze.</p>'}
+          ${exRows ? `<h3>3. Temi / Esercizi più svolti</h3><table><thead><tr><th>Tema</th><th style="text-align:center;">Volte</th><th style="text-align:right;">Minuti stimati</th></tr></thead><tbody>${exRows}</tbody></table>` : ''}
+          ${ps.giocate > 0 ? `<h3>4. Bilancio Partite (${ps.giocate} gare: ${ps.vinte}V / ${ps.pareggiate}P / ${ps.perse}S · Gol ${ps.golFatti}-${ps.golSubiti})</h3><table><thead><tr><th>Atleta</th><th style="text-align:center;">Gare</th><th style="text-align:center;">Min. Tot.</th><th style="text-align:center;">Media</th><th style="text-align:right;">Impegno +/−</th></tr></thead><tbody>${pRows}</tbody></table>` : ''}
+        </body></html>`;
+        const pm = U.openModal({
+          title: `Report Stato Squadra · ${catLbl}`,
+          subtitle: 'Pronto per stampa o salvataggio PDF',
+          bodyHtml: `<div class="flex gap-8 mb-12"><button type="button" class="btn btn-primary btn-sm" id="repPrintBtn">Stampa / Salva PDF</button></div><iframe id="repPreviewFrame" style="width:100%;height:430px;border:1px solid var(--border);border-radius:10px;background:#fff;"></iframe>`,
+          wide: true
+        });
+        if (pm) {
+          const fr = U.$('repPreviewFrame');
+          if (fr) fr.srcdoc = reportHtml;
+          const pb = U.$('repPrintBtn');
+          if (pb) pb.addEventListener('click', () => { if (fr && fr.contentWindow) { fr.contentWindow.focus(); fr.contentWindow.print(); } });
+        }
+      });
       body.querySelectorAll('[data-f4-edit]').forEach((b) => b.addEventListener('click', async () => {
         const s = d.storico.find((x) => x.idScheda === b.dataset.f4Edit);
         if (!s) return;
@@ -1120,7 +1171,7 @@
         drawShell();
       }));
       body.querySelectorAll('[data-f4-del]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm('Eliminare questa scheda allenamento?')) return;
+        if (!(await U.confirmModal({ title: 'Elimina Seduta', message: 'Eliminare definitivamente questa scheda allenamento?', confirmText: 'Elimina', danger: true }))) return;
         const r = await window.AS_API.callApi('campo4.eliminaSeduta', { idScheda: b.dataset.f4Del });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { await loadStats(); drawBody(); }
@@ -1429,8 +1480,14 @@
       });
 
       U.$('f4BtnMailConv').addEventListener('click', async () => {
-        const to = prompt('Email a cui inviare il report convocabili:', (ctx.user && ctx.user.email) || '');
-        if (!to) return;
+        const to = await U.promptModal({
+          title: 'Invia Report Convocabili',
+          label: 'Email destinatario',
+          defaultValue: (ctx.user && ctx.user.email) || '',
+          inputType: 'email',
+          confirmText: 'Invia Report'
+        });
+        if (!to || !to.trim()) return;
         const r = await window.AS_API.callApi('campo4.inviaMailConvocabili', { categoria: S.convCat, dataEvento: S.convData, tipoEvento: S.convTipo, email: to });
         U.toast(r.ok ? r.message : r.error);
       });
@@ -1463,7 +1520,7 @@
       });
 
       body.querySelectorAll('[data-f4-del-disc]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm('Rimuovere questa voce disciplinare?')) return;
+        if (!(await U.confirmModal({ title: 'Rimuovi Sanzione', message: 'Rimuovere questa voce disciplinare?', confirmText: 'Rimuovi', danger: true }))) return;
         const r = await window.AS_API.callApi('primaSquadra.deleteDisciplinare', { idSanzione: b.dataset.f4DelDisc });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { await loadConvocabili(); drawBody(); }
@@ -1836,7 +1893,7 @@
       });
 
       body.querySelectorAll('[data-f4-del-pren]').forEach((b) => b.addEventListener('click', async () => {
-        if (!confirm('Annullare questa prenotazione?')) return;
+        if (!(await U.confirmModal({ title: 'Annulla Prenotazione', message: 'Annullare questa prenotazione campo?', confirmText: 'Annulla prenotazione', danger: true }))) return;
         const r = await window.AS_API.callApi('campo4.annullaPrenotazione', { idPrenotazione: b.dataset.f4DelPren });
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) { await loadCampo(); drawBody(); }
@@ -1853,9 +1910,14 @@
         else window.open(url, '_blank', 'noopener');
       });
 
-      U.$('f4ReqSpazioBtn').addEventListener('click', () => {
-        const msg = prompt('Messaggio per i colleghi mister (es. "Mi servirebbero i settori 1-4 dalle 18:00 alle 19:00"):');
-        if (!msg) return;
+      U.$('f4ReqSpazioBtn').addEventListener('click', async () => {
+        const msg = await U.promptModal({
+          title: 'Richiedi Spazio Campo',
+          label: 'Messaggio per i colleghi mister',
+          placeholder: 'es. Mi servirebbero i settori 1-4 dalle 18:00 alle 19:00',
+          confirmText: 'Invia Richiesta'
+        });
+        if (!msg || !msg.trim()) return;
         window.AS_API.callApi('campo4.inviaRichiesta', {
           data: S.campoData, campo: S.campoId, blocchiRichiesti: S.campoBlocchiSel,
           oraInizio: S.campoOraInizio, oraFine: S.campoOraFine,
@@ -2245,7 +2307,7 @@
           drawBody();
         }));
         body.querySelectorAll('[data-p-del]').forEach((b) => b.addEventListener('click', async () => {
-          if (!confirm('Eliminare questa partita?')) return;
+          if (!(await U.confirmModal({ title: 'Elimina Partita', message: 'Eliminare definitivamente questa partita e le relative statistiche?', confirmText: 'Elimina', danger: true }))) return;
           const r = await window.AS_API.callApi('campo4.eliminaPartita', { idPartita: b.dataset.pDel });
           U.toast(r.ok ? r.message : r.error);
           if (r.ok) { await loadPartite(); drawBody(); }

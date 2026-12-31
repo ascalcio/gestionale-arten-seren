@@ -297,10 +297,163 @@
     }
   });
 
+  // ---- Skeleton Loader + Dialoghi Stadium Night (sostituiscono confirm/prompt nativi) ----
+  function injectProUxCss() {
+    if (document.getElementById('asProUxCss')) return;
+    const st = document.createElement('style');
+    st.id = 'asProUxCss';
+    st.textContent = `
+      @keyframes asShimmer { 0% { background-position: -220% 0; } 100% { background-position: 220% 0; } }
+      .as-skel-line {
+        height: 13px; border-radius: 7px;
+        background: linear-gradient(90deg, rgba(255,255,255,0.04) 25%, rgba(255,106,0,0.14) 50%, rgba(255,255,255,0.04) 75%);
+        background-size: 220% 100%; animation: asShimmer 1.35s infinite linear;
+      }
+      .as-skel-card {
+        padding: 14px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.07);
+        background: rgba(255,255,255,0.025); display: grid; gap: 9px;
+      }
+      .as-dialog-backdrop {
+        position: fixed; inset: 0; z-index: 1200;
+        background: rgba(6, 8, 12, 0.78); backdrop-filter: blur(5px);
+        display: flex; align-items: center; justify-content: center; padding: 16px;
+      }
+      .as-dialog-box {
+        width: 100%; max-width: 420px; border-radius: 16px;
+        background: #14171D; border: 1px solid rgba(255, 106, 0, 0.35);
+        box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65); overflow: hidden;
+      }
+      .as-dialog-head {
+        padding: 14px 16px 10px; border-bottom: 1px solid rgba(255,255,255,0.07);
+        font-size: 15px; font-weight: 800; color: #FFFFFF;
+      }
+      .as-dialog-body {
+        padding: 14px 16px; font-size: 13px; color: #D1D5DB; line-height: 1.45; white-space: pre-line;
+      }
+      .as-dialog-foot {
+        padding: 10px 16px 14px; display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap;
+        border-top: 1px solid rgba(255,255,255,0.06);
+      }
+      .as-update-bar {
+        position: fixed; left: 50%; bottom: 74px; transform: translateX(-50%); z-index: 1150;
+        display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 999px;
+        background: #14171D; border: 1.5px solid #FF6A00; color: #FFF;
+        box-shadow: 0 10px 30px rgba(0,0,0,0.65), 0 0 18px rgba(255,106,0,0.28);
+        font-size: 12.5px; font-weight: 700; max-width: calc(100vw - 24px);
+      }
+      @media (min-width: 900px) { .as-update-bar { bottom: 20px; } }
+    `;
+    document.head.appendChild(st);
+  }
+
+  function skeletonHtml(rows) {
+    injectProUxCss();
+    const n = Math.max(2, Math.min(8, Number(rows) || 4));
+    let html = '<div class="grid" style="gap:10px;">';
+    for (let i = 0; i < n; i++) {
+      html += `
+        <div class="as-skel-card">
+          <div class="as-skel-line" style="width:${52 + (i % 3) * 14}%;height:15px;"></div>
+          <div class="as-skel-line" style="width:${72 + (i % 2) * 15}%;height:11px;opacity:.7;"></div>
+        </div>`;
+    }
+    html += '</div>';
+    return html;
+  }
+
+  function confirmModal(opts) {
+    injectProUxCss();
+    const o = typeof opts === 'string' ? { message: opts } : (opts || {});
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'as-dialog-backdrop';
+      wrap.innerHTML = `
+        <div class="as-dialog-box" role="alertdialog" aria-modal="true">
+          <div class="as-dialog-head">${esc(o.title || 'Conferma operazione')}</div>
+          <div class="as-dialog-body">${esc(o.message || '')}</div>
+          <div class="as-dialog-foot">
+            <button type="button" class="btn btn-secondary btn-sm" data-dlg-no>${esc(o.cancelText || 'Annulla')}</button>
+            <button type="button" class="btn ${o.danger ? 'btn-danger' : 'btn-primary'} btn-sm" data-dlg-ok>${esc(o.confirmText || 'Conferma')}</button>
+          </div>
+        </div>
+      `;
+      function finish(val) {
+        document.removeEventListener('keydown', onKey);
+        wrap.remove();
+        resolve(val);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') finish(false);
+        else if (e.key === 'Enter') finish(true);
+      }
+      wrap.querySelector('[data-dlg-no]').addEventListener('click', () => finish(false));
+      wrap.querySelector('[data-dlg-ok]').addEventListener('click', () => finish(true));
+      wrap.addEventListener('click', (e) => { if (e.target === wrap) finish(false); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(wrap);
+      wrap.querySelector('[data-dlg-ok]').focus();
+    });
+  }
+
+  function promptModal(opts) {
+    injectProUxCss();
+    const o = typeof opts === 'string' ? { message: opts } : (opts || {});
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'as-dialog-backdrop';
+      const inpType = o.inputType || 'text';
+      wrap.innerHTML = `
+        <div class="as-dialog-box" role="dialog" aria-modal="true">
+          <div class="as-dialog-head">${esc(o.title || 'Inserisci valore')}</div>
+          <div class="as-dialog-body">
+            ${o.message ? `<div style="margin-bottom:10px;">${esc(o.message)}</div>` : ''}
+            ${o.label ? `<label class="label-sm">${esc(o.label)}</label>` : ''}
+            <input type="${esc(inpType)}" class="input input-sm" data-dlg-inp value="${esc(o.defaultValue !== undefined ? o.defaultValue : '')}" placeholder="${esc(o.placeholder || '')}" ${o.inputmode ? `inputmode="${esc(o.inputmode)}"` : ''}>
+          </div>
+          <div class="as-dialog-foot">
+            <button type="button" class="btn btn-secondary btn-sm" data-dlg-no>${esc(o.cancelText || 'Annulla')}</button>
+            <button type="button" class="btn ${o.danger ? 'btn-danger' : 'btn-primary'} btn-sm" data-dlg-ok>${esc(o.confirmText || 'Conferma')}</button>
+          </div>
+        </div>
+      `;
+      const inp = wrap.querySelector('[data-dlg-inp]');
+      function finish(val) {
+        document.removeEventListener('keydown', onKey);
+        wrap.remove();
+        resolve(val);
+      }
+      function onKey(e) {
+        if (e.key === 'Escape') finish(null);
+        else if (e.key === 'Enter') { e.preventDefault(); finish(inp.value); }
+      }
+      wrap.querySelector('[data-dlg-no]').addEventListener('click', () => finish(null));
+      wrap.querySelector('[data-dlg-ok]').addEventListener('click', () => finish(inp.value));
+      wrap.addEventListener('click', (e) => { if (e.target === wrap) finish(null); });
+      document.addEventListener('keydown', onKey);
+      document.body.appendChild(wrap);
+      setTimeout(() => { inp.focus(); inp.select(); }, 30);
+    });
+  }
+
+  function confirmCall(ev, nome, tel) {
+    if (ev) { ev.preventDefault(); ev.stopPropagation(); }
+    const digits = String(tel || '').replace(/[^\d+]/g, '');
+    if (!digits) return false;
+    confirmModal({
+      title: 'Avvia chiamata',
+      message: `Vuoi chiamare ${nome || 'questo contatto'} (${tel})?`,
+      confirmText: 'Chiama'
+    }).then((ok) => {
+      if (ok) window.location.href = 'tel:' + digits;
+    });
+    return false;
+  }
+
   window.AS_UTILS = {
     $, esc, euro, toast, todayIsoLocal, fmtDataIta, calcEta, isMinorenne,
     findSuggestedCategory, checkFuoriQuotaClient, determinaStatoVisitaLocal,
     badgeVisitaHtml, badgeTessHtml, docLabel, makeWhatsAppUrl, validateCodiceFiscaleHint,
-    prepareAttachmentFiles, openModal, closeModal
+    prepareAttachmentFiles, openModal, closeModal,
+    skeletonHtml, confirmModal, promptModal, confirmCall
   };
 })();

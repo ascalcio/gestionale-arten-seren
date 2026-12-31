@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v5.5.0-fase3.11)
+ * ASD Arten Seren Calcio (v6.0.0-fase3.12)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -1428,7 +1428,10 @@
               </div>
             </div>`;
           })() : ''}
-          <div class="muted mt-8" style="font-size:11.5px;">I totali e i grafici sono calcolati <strong>al netto delle ricevute stornate</strong>.</div>
+          <div class="flex between mt-8" style="align-items:center;flex-wrap:wrap;gap:8px;">
+            <span class="muted" style="font-size:11.5px;">I totali e i grafici sono calcolati <strong>al netto delle ricevute stornate</strong>.</span>
+            <button type="button" class="btn btn-primary btn-sm" id="btnOpenModelloD">📊 Rendiconto per Cassa (Modello D)</button>
+          </div>
 
           <div class="grid cols-2 mt-12">
             ${renderBarBreakdown('Dove incassiamo di più (per fonte)', fonteItems)}
@@ -1463,6 +1466,8 @@
             </div>
           </div>
         `;
+        const bMd = U.$('btnOpenModelloD');
+        if (bMd && window.AS_FASE6) bMd.addEventListener('click', () => window.AS_FASE6.openRendicontoModelloDModal(ctx));
         return;
       }
 
@@ -1850,7 +1855,9 @@
         </div>
 
         <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
-          <button type="button" class="btn btn-secondary btn-sm" id="popWaAllBtn" style="border-color:#25D366;color:#4ADE80;">Invia Promemoria WhatsApp</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="popWaAllBtn" style="border-color:#25D366;color:#4ADE80;">Promemoria WhatsApp</button>
+          ${g.totResiduo > 0 ? '<button type="button" class="btn btn-primary btn-sm" id="popQrSepaBtn">📱 QR Bonifico SEPA</button>' : ''}
+          <button type="button" class="btn btn-secondary btn-sm" id="popPianoRateBtn">📆 Piano Rateale</button>
         </div>
       `;
 
@@ -1920,6 +1927,10 @@
         openInviaRicevutaEmailModal(pagObj, ctx, () => renderPagamenti(root, ctx));
       }));
 
+      const bQr = U.$('popQrSepaBtn');
+      if (bQr && window.AS_FASE6) bQr.addEventListener('click', () => window.AS_FASE6.openQrSepaModal({ nomeAtleta: r.nomeCompleto, importo: g.totResiduo, causale: `Quota stagione ${ctx.stagioneAttiva || '2026/2027'} - ${r.nomeCompleto}` }, ctx));
+      const bPr = U.$('popPianoRateBtn');
+      if (bPr && window.AS_FASE6) bPr.addEventListener('click', () => window.AS_FASE6.openPianoRatealeModal(r, ctx, () => renderPagamenti(root, ctx)));
       const bWa = U.$('popWaAllBtn');
       if (bWa) bWa.addEventListener('click', async () => {
         const phone = tel || await U.promptModal({

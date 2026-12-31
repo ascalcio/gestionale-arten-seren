@@ -1,5 +1,5 @@
 /**
- * App shell PWA — v5.5.0 (Menu a 4 Aree, Centro di Comando & Società) (ASD Arten Seren Calcio).
+ * App shell PWA — v6.0.0 ("Arten Seren OS") (ASD Arten Seren Calcio).
  * Include: Login sicuro, menu dinamico per ruolo (DIREZIONE / SEGRETERIA / MISTER),
  * Dashboard live, Simulatore Sconto Fratelli & Borsa Solidale (esempio reale verificabile),
  * Gestione Utenti/PIN & Config/Audit (solo DIREZIONE) e guida installazione telefono.
@@ -43,6 +43,8 @@
     categorie: CATEGORIE_FALLBACK,
     regoleFuoriQuota: [],
     giorniAlertVisita: 30,
+    societaIban: '',
+    aiConfigured: false,
     sharedPrefs: { scadenzaRataAttiva: '', msgTemplates: {} },
     stagioneAttiva: window.APP_CONFIG.STAGIONE_DEFAULT || '2026/2027',
     simFratelli: [
@@ -109,6 +111,7 @@
   function getMenuForRole(ruolo) {
     const items = [
       { id: 'dashboard', group: 'Operativo', label: 'Home', fullLabel: 'Dashboard', icon: ICONS.home },
+      { id: 'calendario', group: 'Operativo', label: 'Agenda', fullLabel: 'Calendario Unico', icon: ICONS.field },
       { id: 'atleti', group: 'Operativo', label: 'Atleti', fullLabel: 'Atleti & Iscrizioni', icon: ICONS.users },
       { id: 'visite', group: 'Operativo', label: 'Visite', fullLabel: 'Visite Mediche', icon: ICONS.heart }
     ];
@@ -130,6 +133,7 @@
       items.push({ id: 'utenti', group: 'Società & Direzione', label: 'Utenti', fullLabel: 'Utenti, Ruoli & PIN', icon: ICONS.shield });
       items.push({ id: 'sistema', group: 'Società & Direzione', label: 'Sistema', fullLabel: 'Config & Audit Log', icon: ICONS.shield });
     }
+    items.push({ id: 'ai', group: 'Società & Direzione', label: 'AI', fullLabel: 'Assistente AI', icon: ICONS.chat });
     items.push({ id: 'profilo', group: 'Società & Direzione', label: 'Profilo', fullLabel: 'Profilo & Installa App', icon: ICONS.user });
     return items;
   }
@@ -196,6 +200,8 @@
           state.stagioneAttiva = res.data.stagioneAttiva || state.stagioneAttiva;
           if (Array.isArray(res.data.regoleFuoriQuota)) state.regoleFuoriQuota = res.data.regoleFuoriQuota;
           if (res.data.giorniAlertVisita) state.giorniAlertVisita = Number(res.data.giorniAlertVisita);
+          if (res.data.societaIban !== undefined) state.societaIban = res.data.societaIban;
+          if (res.data.aiConfigured !== undefined) state.aiConfigured = Boolean(res.data.aiConfigured);
           if (res.data.sharedPrefs) state.sharedPrefs = res.data.sharedPrefs;
           state.configLoaded = true;
           if (state.user) {
@@ -235,8 +241,10 @@
     const root = $('viewRoot');
     root.innerHTML = window.AS_UTILS && window.AS_UTILS.skeletonHtml ? window.AS_UTILS.skeletonHtml(4) : '<div class="card muted">Caricamento...</div>';
 
-    const f2Ctx = { mode: state.mode, user: state.user, perms: state.perms, categorie: state.categorie, regoleFuoriQuota: state.regoleFuoriQuota, giorniAlertVisita: state.giorniAlertVisita, stagioneAttiva: state.stagioneAttiva, sharedPrefs: state.sharedPrefs, navOpts: navOpts || null };
+    const f2Ctx = { mode: state.mode, user: state.user, perms: state.perms, categorie: state.categorie, regoleFuoriQuota: state.regoleFuoriQuota, giorniAlertVisita: state.giorniAlertVisita, stagioneAttiva: state.stagioneAttiva, societaIban: state.societaIban, aiConfigured: state.aiConfigured, sharedPrefs: state.sharedPrefs, navOpts: navOpts || null };
     if (viewId === 'dashboard') return renderDashboard(root);
+    if (viewId === 'calendario' && window.AS_FASE6) return window.AS_FASE6.renderCalendarioUnico(root, f2Ctx);
+    if (viewId === 'ai' && window.AS_FASE6) return window.AS_FASE6.renderAssistenteAI(root, f2Ctx);
     if (viewId === 'atleti' && window.AS_FASE2) return window.AS_FASE2.renderAtleti(root, f2Ctx);
     if (viewId === 'visite' && window.AS_FASE2) return window.AS_FASE2.renderVisite(root, f2Ctx);
     if (viewId === 'genitori' && window.AS_FASE2) return window.AS_FASE2.renderGenitori(root, f2Ctx);
@@ -751,6 +759,8 @@
     const rasdVal = (cfg.find((x) => x.chiave === 'SOCIETA_RASD') || {}).valore || '';
     const stagVal = (cfg.find((x) => x.chiave === 'STAGIONE_ATTIVA') || {}).valore || '2026/2027';
     const borsaBudgetVal = (cfg.find((x) => x.chiave === 'BORSA_SOLIDALE_BUDGET') || {}).valore || '0';
+    const ibanVal = (cfg.find((x) => x.chiave === 'SOCIETA_IBAN') || {}).valore || '';
+    const geminiVal = (cfg.find((x) => x.chiave === 'GEMINI_API_KEY') || {}).valore || '';
 
     root.innerHTML = `
       <div class="card">
@@ -759,6 +769,8 @@
           <div><label class="muted" style="font-size:12px;">Stagione attiva</label><input class="input" id="cfgStag" value="${esc(stagVal)}"></div>
           <div><label class="muted" style="font-size:12px;">Numero iscrizione RASD</label><input class="input" id="cfgRasd" value="${esc(rasdVal)}"></div>
           <div><label class="muted" style="font-size:12px;">Budget Borsa Solidale stagione (€)</label><input class="input" id="cfgBorsaBudget" type="number" step="10" min="0" value="${esc(borsaBudgetVal)}" placeholder="es. 2000"></div>
+          <div><label class="muted" style="font-size:12px;">IBAN Societario (per QR Code SEPA)</label><input class="input" id="cfgIban" value="${esc(ibanVal)}" placeholder="IT00X0000000000000000000000" style="text-transform:uppercase;"></div>
+          <div style="grid-column:1 / -1;"><label class="muted" style="font-size:12px;">Chiave API Google Gemini (opzionale, gratuita su aistudio.google.com)</label><input class="input" id="cfgGeminiKey" type="password" value="${esc(geminiVal)}" placeholder="Lascia vuoto per usare il motore interno"></div>
           <div style="grid-column:1 / -1;"><button type="submit" class="btn btn-primary btn-sm">Salva configurazione</button></div>
         </form>
       </div>
@@ -802,7 +814,9 @@
         items: [
           { chiave: 'STAGIONE_ATTIVA', valore: $('cfgStag').value },
           { chiave: 'SOCIETA_RASD', valore: $('cfgRasd').value },
-          { chiave: 'BORSA_SOLIDALE_BUDGET', valore: $('cfgBorsaBudget').value || '0' }
+          { chiave: 'BORSA_SOLIDALE_BUDGET', valore: $('cfgBorsaBudget').value || '0' },
+          { chiave: 'SOCIETA_IBAN', valore: $('cfgIban').value.trim().toUpperCase() },
+          { chiave: 'GEMINI_API_KEY', valore: $('cfgGeminiKey').value.trim() }
         ]
       });
       toast(res.ok ? res.message : res.error);
@@ -930,7 +944,7 @@
   function init() {
     window.AS_NAVIGATE = navigate;
     const verEl = $('sideVersionTag');
-    if (verEl) verEl.textContent = 'v' + ((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '5.5.0');
+    if (verEl) verEl.textContent = 'v' + ((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '6.0.0');
 
     const refBtn = $('globalRefreshBtn');
     if (refBtn) {
@@ -1024,6 +1038,10 @@
         window.AS_FASE5.renderPublicPreiscrizione();
         return;
       }
+      if (qs.get('visita') === '1' && window.AS_FASE6 && window.AS_FASE6.renderPublicVisitaUpload) {
+        window.AS_FASE6.renderPublicVisitaUpload();
+        return;
+      }
     } catch (_) {}
 
     // Ricerca globale atleta dall'header
@@ -1058,6 +1076,8 @@
               state.stagioneAttiva = bd.configPublic.stagioneAttiva || state.stagioneAttiva;
               if (Array.isArray(bd.configPublic.regoleFuoriQuota)) state.regoleFuoriQuota = bd.configPublic.regoleFuoriQuota;
               if (bd.configPublic.giorniAlertVisita) state.giorniAlertVisita = Number(bd.configPublic.giorniAlertVisita);
+              if (bd.configPublic.societaIban !== undefined) state.societaIban = bd.configPublic.societaIban;
+              if (bd.configPublic.aiConfigured !== undefined) state.aiConfigured = Boolean(bd.configPublic.aiConfigured);
               if (bd.configPublic.sharedPrefs) state.sharedPrefs = bd.configPublic.sharedPrefs;
               state.configLoaded = true;
             }

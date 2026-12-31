@@ -1,5 +1,5 @@
 /**
- * Client API CORS-safe verso Google Apps Script (POST text/plain) — v5.5.0
+ * Client API CORS-safe verso Google Apps Script (POST text/plain) — v6.0.0
  * Include Cache istantanea in sessionStorage (0 ms cambio pagina) con invalidazione automatica
  * su ogni azione di scrittura e aggiornamento in sottofondo (stale-while-revalidate).
  */
@@ -41,7 +41,13 @@
     'fase5.staffList',
     'fase5.eventiList',
     'fase5.inventarioList',
-    'fase5.rinnovoCandidati'
+    'fase5.rinnovoCandidati',
+    'v6.libroSociList',
+    'v6.verbaliList',
+    'v6.rimborsiList',
+    'v6.visiteCodaList',
+    'v6.pianiRatealiList',
+    'v6.calendarioUnico'
   ]);
 
   const CACHE_TTL_MS = 180000; // 3 minuti di validita per apertura istantanea
@@ -172,7 +178,7 @@
       'atleti.get', 'atleti.checkDuplicates', 'documenti.list', 'categorie.list',
       'pagamenti.listAtleta', 'quote.simulatoreFamiglia', 'quote.simulatoreMateriale',
       'campo4.giocatoriAppello', 'campo4.storicoGiocatore',
-      'fase5.exportRicevute', 'fase5.exportRosa', 'fase5.famiglie730List', 'app.bootstrap'
+      'fase5.exportRicevute', 'fase5.exportRosa', 'fase5.famiglie730List', 'app.bootstrap', 'v6.rendicontoModelloD', 'v6.aiAsk'
     ]);
     // Solo le vere operazioni di scrittura invalidano la cache (aprire una scheda non svuota più le liste!)
     if (!isRead && !NON_MUTATING.has(action)) {

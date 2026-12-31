@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.5.0 — Stadium Night Pro Edition (Appello Offline & Gestione Trasferte/Mezzi))
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v6.0.0 — Stadium Night Pro Edition (AI Coach, Marcatori & Cartellini Auto-Disciplinare))
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -482,6 +482,8 @@
       partMezzo: 'AUTO_GENITORI',
       partRitrovo: '',
       partPassaggi: '',
+      partMarcatori: '',
+      partCartellini: '',
       partNote: '',
       partTempi: [{ nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }],
       partPool: [],
@@ -961,6 +963,7 @@
             </div>
             <div class="flex gap-8">
               ${S.hasOfflineDraft && !S.editIdScheda ? `<span class="f4-draft-pill">Bozza offline <button type="button" id="f4ClearDraftBtn" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:900;padding:0 2px;">✕</button></span>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" id="f4AiCoachBtn">🤖 AI Coach</button>
               <button type="button" class="btn btn-secondary btn-sm" id="f4OpenLibBtn">📚 Libreria</button>
               ${!S.editIdScheda ? `<button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4DupLastBtn">${UI_ICONS.copy}<span>Duplica ultima</span></button>` : ''}
               ${S.editIdScheda ? '<button type="button" class="btn btn-secondary btn-sm" id="f4CancelEdit">Annulla</button>' : ''}
@@ -1136,6 +1139,8 @@
         drawBody();
       });
 
+      const btnAiC = U.$('f4AiCoachBtn');
+      if (btnAiC) btnAiC.addEventListener('click', () => { if (window.AS_NAVIGATE) window.AS_NAVIGATE('ai'); });
       const btnOpenLib = U.$('f4OpenLibBtn');
       if (btnOpenLib) btnOpenLib.addEventListener('click', openLibreriaEserciziModal);
 
@@ -2448,8 +2453,12 @@
                 </div>`).join('')}
             </div>` : ''}
 
-            <div class="mt-12">
-              <label class="label-sm">Note partita (marcatori, indicazioni tecniche...)</label>
+            <div class="grid cols-2 mt-12">
+              <div><label class="label-sm">⚽ Marcatori &amp; Assist (es. Rossi 2, Bianchi)</label><input class="input input-sm" id="pMarcInp" value="${U.esc(S.partMarcatori)}" placeholder="es. ROSSI (2), VERDI"></div>
+              <div><label class="label-sm">🟨🟥 Cartellini (es. ROSSI G, BIANCHI R → auto Disciplinare)</label><input class="input input-sm" id="pCartInp" value="${U.esc(S.partCartellini)}" placeholder="NOME G (giallo) o NOME R (rosso)"></div>
+            </div>
+            <div class="mt-8">
+              <label class="label-sm">Note partita</label>
               <input class="input input-sm" id="pNoteInp" value="${U.esc(S.partNote)}" placeholder="es. Ottimo approccio, da migliorare ripartenze...">
             </div>
 
@@ -2590,6 +2599,8 @@
           drawBody();
         }));
         U.$('pNoteInp').addEventListener('input', (e) => { S.partNote = e.target.value; });
+        U.$('pMarcInp').addEventListener('input', (e) => { S.partMarcatori = e.target.value; });
+        U.$('pCartInp').addEventListener('input', (e) => { S.partCartellini = e.target.value; });
         const bMez = U.$('pMezzoSel'); if (bMez) bMez.addEventListener('change', (e) => { S.partMezzo = e.target.value; });
         const bRit = U.$('pRitrovoInp'); if (bRit) bRit.addEventListener('input', (e) => { S.partRitrovo = e.target.value; });
         const bPas = U.$('pPassaggiInp'); if (bPas) bPas.addEventListener('input', (e) => { S.partPassaggi = e.target.value; });
@@ -2627,9 +2638,16 @@
             luogo: S.partLuogo,
             tempiPunteggi: S.partTempi.slice(0, numTempi),
             convocati: convList,
-            note: (!isCasa && (S.partRitrovo || S.partPassaggi || S.partMezzo))
-              ? (`[TRASFERTA: ${S.partMezzo}${S.partRitrovo ? ' | Ritrovo: ' + S.partRitrovo : ''}${S.partPassaggi ? ' | Passaggi: ' + S.partPassaggi : ''}] ` + (S.partNote || '').replace(/\[TRASFERTA:[^\]]*\]\s*/gi, '')).trim()
-              : S.partNote
+            cartellini: String(S.partCartellini || '').split(',').map((s) => s.trim()).filter(Boolean).map((s) => {
+              const isR = /(R|ROSSO)/i.test(s);
+              const nome = s.replace(/(G|GIALLO|R|ROSSO)/gi, '').trim().toUpperCase();
+              return { nome, tipo: isR ? 'ROSSO' : 'GIALLO' };
+            }).filter((x) => x.nome),
+            note: [
+              (!isCasa && (S.partRitrovo || S.partPassaggi || S.partMezzo)) ? `[TRASFERTA: ${S.partMezzo}${S.partRitrovo ? ' | Ritrovo: ' + S.partRitrovo : ''}${S.partPassaggi ? ' | Passaggi: ' + S.partPassaggi : ''}]` : '',
+              S.partMarcatori ? `[GOL: ${S.partMarcatori}]` : '',
+              (S.partNote || '').replace(/\[(TRASFERTA|GOL):[^\]]*\]\s*/gi, '').trim()
+            ].filter(Boolean).join(' ')
           });
           btn.disabled = false;
           U.toast(r.ok ? r.message : r.error);

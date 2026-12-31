@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 5 — Suite Pro Completa (v5.5.0 — Società, Staff, Eventi/Camp, Rinnovo Rosa, 730 Email & Ricerca Estesa)
+ * Modulo Frontend Fase 5 — Suite Pro Completa (v6.0.0 — Governance ASD, Coda Visite & Firma Digitale)
  * ASD Arten Seren Calcio:
  *  1. Hub Comunicazioni & Broadcast WhatsApp (Visite, Saldi, Compleanni, Rubrica/CCN per categoria)
  *  2. Fabbisogno Fornitore aggregato per Taglia + Segna tutti come ORDINATO
@@ -334,6 +334,7 @@
       const list = (S.preData && S.preData.preiscrizioni) || [];
       const inAttesa = list.filter((p) => p.stato === 'DA_APPROVARE');
       const publicUrl = window.location.origin + window.location.pathname + '?preiscrizione=1';
+      const publicVisUrl = window.location.origin + window.location.pathname + '?visita=1';
 
       body.innerHTML = `
         <div class="card card-accent">
@@ -347,7 +348,18 @@
         </div>
 
         <div class="card mt-12">
-          <h3 class="card-title">Richieste in Attesa (${inAttesa.length})</h3>
+          <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 class="card-title" style="margin:0;">🩺 Link Self-Service Invio Visita Medica (?visita=1)</h3>
+              <div class="muted" style="font-size:11.5px;">Invia questo link ai genitori per far caricare in autonomia foto/PDF del nuovo certificato medico.</div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" id="copyVisLinkBtn">Copia Link Visite</button>
+          </div>
+          <div id="visCodaBox" class="mt-8"><div class="muted" style="font-size:12px;">Caricamento coda certificati...</div></div>
+        </div>
+
+        <div class="card mt-12">
+          <h3 class="card-title">Richieste Pre-iscrizione in Attesa (${inAttesa.length})</h3>
           ${inAttesa.length === 0 ? '<div class="muted">Nessuna nuova pre-iscrizione da approvare.</div>' : inAttesa.map((p) => `
             <div class="row-item mt-8" style="display:block;">
               <div class="flex between" style="align-items:center;gap:8px;flex-wrap:wrap;">
@@ -369,6 +381,48 @@
             </div>`).join('')}
         </div>
       `;
+
+      U.$('copyVisLinkBtn').addEventListener('click', () => {
+        navigator.clipboard.writeText(publicVisUrl).then(() => U.toast('Link caricamento visite copiato!'));
+      });
+      Promise.all([
+        window.AS_API.callApi('v6.visiteCodaList', {}),
+        window.AS_API.callApi('atleti.list', {})
+      ]).then(([vr, ar]) => {
+        const vb = U.$('visCodaBox');
+        if (!vb) return;
+        const coda = ((vr.ok && vr.data && vr.data.coda) || []).filter((x) => x.stato === 'DA_APPROVARE');
+        const atls = (ar.ok && ar.data && ar.data.atleti) || [];
+        if (!coda.length) { vb.innerHTML = '<div class="muted" style="font-size:12px;">Nessun certificato medico in attesa di approvazione.</div>'; return; }
+        vb.innerHTML = coda.map((c) => `
+          <div class="row-item mt-8" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong>${U.esc(c.nomeCompleto)}</strong> <span class="badge badge-orange">${U.esc(c.tipoCertificato)}</span>
+              <div class="muted" style="font-size:11.5px;">Scad: ${U.fmtDataIta(c.dataScadenza)}${c.linkDrive ? ` · <a href="${U.esc(c.linkDrive)}" target="_blank" rel="noopener" style="color:#FFA347;">Vedi File ↗</a>` : ''}</div>
+            </div>
+            <div class="flex gap-8" style="align-items:center;flex-wrap:wrap;">
+              <select class="select select-sm" id="vcAtl_${U.esc(c.idCoda)}" style="max-width:170px;">
+                ${atls.map((a) => `<option value="${U.esc(a.idAtleta)}" ${a.nomeCompleto === c.nomeCompleto ? 'selected' : ''}>${U.esc(a.nomeCompleto)}</option>`).join('')}
+              </select>
+              <button type="button" class="btn btn-primary btn-sm" data-vc-ok="${U.esc(c.idCoda)}">Approva</button>
+              <button type="button" class="btn btn-danger btn-sm" data-vc-no="${U.esc(c.idCoda)}">✕</button>
+            </div>
+          </div>`).join('');
+        vb.querySelectorAll('[data-vc-ok]').forEach((b) => b.addEventListener('click', async () => {
+          const idC = b.dataset.vcOk;
+          const idA = U.$('vcAtl_' + idC).value;
+          b.disabled = true;
+          const r = await window.AS_API.callApi('v6.approvaVisitaCoda', { idCoda: idC, idAtleta: idA });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) draw();
+          else b.disabled = false;
+        }));
+        vb.querySelectorAll('[data-vc-no]').forEach((b) => b.addEventListener('click', async () => {
+          const r = await window.AS_API.callApi('v6.rifiutaVisitaCoda', { idCoda: b.dataset.vcNo });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) draw();
+        }));
+      });
 
       U.$('preCopyLinkBtn').addEventListener('click', () => {
         navigator.clipboard.writeText(publicUrl).then(() => U.toast('Link pre-iscrizione copiato!'));
@@ -919,6 +973,11 @@
     async function draw() {
       await loadTab();
       root.innerHTML = `
+        <div class="flex gap-8 mb-12" style="flex-wrap:wrap;">
+          <button type="button" class="btn btn-secondary btn-sm" id="socOpenLibroBtn">📖 Libro Soci</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="socOpenVerbaliBtn">📝 Archivio Verbali</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="socOpenRimborsiBtn">💶 Rimborsi Staff (5k/15k)</button>
+        </div>
         <div class="subtabs">
           <button type="button" class="subtab ${S.tab === 'scadenzario' ? 'active' : ''}" data-st="scadenzario">Scadenzario ASD</button>
           <button type="button" class="subtab ${S.tab === 'sponsor' ? 'active' : ''}" data-st="sponsor">Sponsor</button>
@@ -927,6 +986,11 @@
         </div>
         <div id="socBody" class="mt-8"></div>
       `;
+      if (window.AS_FASE6) {
+        U.$('socOpenLibroBtn').addEventListener('click', () => window.AS_FASE6.openLibroSociModal(ctx));
+        U.$('socOpenVerbaliBtn').addEventListener('click', () => window.AS_FASE6.openVerbaliModal(ctx));
+        U.$('socOpenRimborsiBtn').addEventListener('click', () => window.AS_FASE6.openRimborsiStaffModal(ctx));
+      }
       root.querySelectorAll('[data-st]').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.st; draw(); }));
       const body = U.$('socBody');
       if (S.tab === 'scadenzario') drawSocScadenzario(body);
@@ -1325,11 +1389,39 @@
           </div>
 
           <div class="field"><label>Note (es. fratello già iscritto, richiesta info...)</label><input class="input input-sm" id="ppNote"></div>
+          <div class="field" style="display:grid;gap:6px;">
+            <label class="toggle-pill" style="width:100%;justify-content:flex-start;"><input type="checkbox" id="ppGdpr" required><span>Accetto Informativa Privacy GDPR e Regolamento ASD *</span></label>
+            <label class="toggle-pill" style="width:100%;justify-content:flex-start;"><input type="checkbox" id="ppFoto" checked><span>Autorizzo foto/video dell'attività sportiva sui canali del club</span></label>
+          </div>
+          <div class="field">
+            <div class="flex between" style="align-items:center;margin-bottom:4px;">
+              <label style="margin:0;">Firma digitale Genitore / Atleta (disegna col dito)</label>
+              <button type="button" class="btn btn-secondary btn-sm" id="ppClearSign" style="padding:2px 8px;font-size:11px;">Pulisci</button>
+            </div>
+            <canvas id="ppSignCanvas" width="440" height="110" style="width:100%;height:110px;background:#fff;border-radius:10px;border:1.5px solid #FF6A00;touch-action:none;"></canvas>
+          </div>
           <div id="ppMsg" class="alert hidden mb-12"></div>
-          <button type="submit" class="btn btn-primary btn-full" id="ppSubBtn">Invia Pre-iscrizione</button>
+          <button type="submit" class="btn btn-primary btn-full" id="ppSubBtn">Invia Pre-iscrizione Firmata</button>
         </form>
       </section>
     `;
+
+    let hasSigned = false;
+    (function initSignPad() {
+      const cvs = U.$('ppSignCanvas');
+      if (!cvs) return;
+      const ctx2 = cvs.getContext('2d');
+      ctx2.lineWidth = 2.4; ctx2.lineCap = 'round'; ctx2.strokeStyle = '#111';
+      let drawing = false;
+      const pos = (ev) => {
+        const rect = cvs.getBoundingClientRect();
+        return { x: (ev.clientX - rect.left) * (cvs.width / rect.width), y: (ev.clientY - rect.top) * (cvs.height / rect.height) };
+      };
+      cvs.addEventListener('pointerdown', (ev) => { drawing = true; hasSigned = true; const p = pos(ev); ctx2.beginPath(); ctx2.moveTo(p.x, p.y); cvs.setPointerCapture(ev.pointerId); });
+      cvs.addEventListener('pointermove', (ev) => { if (!drawing) return; const p = pos(ev); ctx2.lineTo(p.x, p.y); ctx2.stroke(); });
+      cvs.addEventListener('pointerup', () => { drawing = false; });
+      U.$('ppClearSign').addEventListener('click', () => { ctx2.clearRect(0, 0, cvs.width, cvs.height); hasSigned = false; });
+    })();
 
     U.$('pubPreForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1352,7 +1444,7 @@
         genNome: U.$('ppGNom').value.trim(),
         genTelefono: U.$('ppGTel').value.trim(),
         genEmail: U.$('ppGEm').value.trim(),
-        note: U.$('ppNote').value.trim()
+        note: (U.$('ppNote').value.trim() + ' [GDPR:OK | FOTO:' + (U.$('ppFoto').checked ? 'SI' : 'NO') + ' | FIRMA:' + (hasSigned ? 'DIGITALE' : 'NO') + ']').trim()
       });
       btn.disabled = false; btn.textContent = 'Invia Pre-iscrizione';
       msg.classList.remove('hidden', 'alert-ok', 'alert-err');

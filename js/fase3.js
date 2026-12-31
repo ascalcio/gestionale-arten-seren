@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v5.4.0-fase3.10)
+ * ASD Arten Seren Calcio (v5.5.0-fase3.11)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -800,17 +800,19 @@
   // VISTA: ABBIGLIAMENTO / MATERIALE (SOCI + ESTERNI) & LISTINO
   // =========================================================================
   async function renderMateriale(root, ctx) {
-    let ordini = [], listino = [], atleti = [];
+    let ordini = [], listino = [], atleti = [], inventario = [];
     if (ctx.mode === 'LIVE') {
-      const [oRes, lRes, aRes] = await Promise.all([
+      const [oRes, lRes, aRes, invRes] = await Promise.all([
         window.AS_API.callApi('ordiniMateriale.list', {}),
         window.AS_API.callApi('listino.list', {}),
-        window.AS_API.callApi('atleti.list', {})
+        window.AS_API.callApi('atleti.list', {}),
+        window.AS_API.callApi('fase5.inventarioList', {})
       ]);
       if (!oRes.ok) { root.innerHTML = `<div class="alert alert-err">${U.esc(oRes.error)}</div>`; return; }
       ordini = (oRes.data && oRes.data.ordini) || [];
       listino = (lRes.ok && lRes.data && lRes.data.listino) || [];
       atleti = (aRes.ok && aRes.data && aRes.data.atleti) || [];
+      inventario = (invRes && invRes.ok && invRes.data && invRes.data.inventario) || [];
     } else {
       listino = [{ idVoce: 'KIT-000001', nomeVoce: 'KIT START ABBIGLIAMENTO COMPLETO', prezzoVendita: 120, gratuitoPrimaSquadra: true }];
     }
@@ -825,8 +827,9 @@
 
       root.innerHTML = `
         <div class="subtabs">
-          <button type="button" class="subtab ${tab === 'ordini' ? 'active' : ''}" data-mt="ordini">Ordini Materiale (${ordini.length})</button>
-          <button type="button" class="subtab ${tab === 'listino' ? 'active' : ''}" data-mt="listino">Listino Prezzi (${listino.length})</button>
+          <button type="button" class="subtab ${tab === 'ordini' ? 'active' : ''}" data-mt="ordini">Ordini (${ordini.length})</button>
+          <button type="button" class="subtab ${tab === 'listino' ? 'active' : ''}" data-mt="listino">Listino (${listino.length})</button>
+          <button type="button" class="subtab ${tab === 'inventario' ? 'active' : ''}" data-mt="inventario">Inventario Campo (${inventario.length})</button>
         </div>
         <div id="matTabRoot"></div>
       `;
@@ -1059,6 +1062,77 @@
           const ord = ordini.find((x) => x.idOrdine === b.dataset.chkOrd);
           if (!ord) return;
           openChecklistKitModal(ord, ctx, () => renderMateriale(root, ctx));
+        }));
+      } else if (tab === 'inventario') {
+        const daReint = inventario.filter((x) => x.stato === 'DA_REINTEGRARE').length;
+        pane.innerHTML = `
+          <div class="card">
+            <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
+              <div>
+                <h2 class="card-title" style="margin:0;">Inventario Materiale Tecnico (Rasai &amp; Arten)</h2>
+                <div class="muted" style="font-size:12px;">Palloni, casacche, coni, borse mediche e divise gara · ${daReint} da reintegrare</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" id="btnAddInvItem">+ Aggiungi Materiale</button>
+            </div>
+            <div class="table-wrap mt-12">
+              <table class="data-table">
+                <thead><tr><th>Materiale</th><th>Sede / Squadra</th><th>Q.tà</th><th>Stato</th><th>Azioni</th></tr></thead>
+                <tbody>
+                  ${inventario.map((it) => `
+                    <tr>
+                      <td><strong>${U.esc(it.articolo)}</strong>${it.note ? `<div class="muted" style="font-size:11px;">${U.esc(it.note)}</div>` : ''}</td>
+                      <td><span class="badge badge-muted">${U.esc(it.sede)}</span> <span class="muted" style="font-size:11.5px;">${U.esc(it.squadra)}</span></td>
+                      <td class="mono"><strong>${it.quantita}</strong></td>
+                      <td><span class="badge ${it.stato === 'DA_REINTEGRARE' ? 'badge-err' : 'badge-ok'}">${it.stato === 'DA_REINTEGRARE' ? 'Da reintegrare' : 'OK'}</span></td>
+                      <td>
+                        <div class="flex gap-8" style="flex-wrap:wrap;">
+                          <button type="button" class="btn btn-secondary btn-sm" data-inv-tog="${U.esc(it.idItem)}">${it.stato === 'DA_REINTEGRARE' ? 'Segna OK' : 'Reintegra'}</button>
+                          <button type="button" class="btn btn-danger btn-sm" data-inv-del="${U.esc(it.idItem)}">✕</button>
+                        </div>
+                      </td>
+                    </tr>`).join('') || '<tr><td colspan="5" class="muted">Nessun materiale registrato in inventario.</td></tr>'}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+        U.$('btnAddInvItem').addEventListener('click', () => {
+          const m = U.openModal({
+            title: 'Aggiungi Materiale Tecnico',
+            bodyHtml: `
+              <div class="grid cols-2">
+                <div style="grid-column:1/-1;"><label class="label-sm">Articolo *</label><input class="input input-sm" id="invArt" placeholder="es. Palloni n.4 Givova, Casacche fluo, Borsa medica..." style="text-transform:uppercase;"></div>
+                <div><label class="label-sm">Sede</label><select class="select select-sm" id="invSede"><option value="RASAI">Campo Rasai</option><option value="ARTEN">Campo Arten</option><option value="SEDE">Sede / Magazzino</option></select></div>
+                <div><label class="label-sm">Squadra</label><input class="input input-sm" id="invSq" value="TUTTE" style="text-transform:uppercase;"></div>
+                <div><label class="label-sm">Quantità</label><input type="number" min="0" value="10" class="input input-sm" id="invQta"></div>
+                <div><label class="label-sm">Stato</label><select class="select select-sm" id="invSt"><option value="OK">OK</option><option value="DA_REINTEGRARE">Da reintegrare</option></select></div>
+                <div style="grid-column:1/-1;"><label class="label-sm">Note</label><input class="input input-sm" id="invNote"></div>
+              </div>`,
+            footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="invSaveBtn">Salva</button>'
+          });
+          if (!m) return;
+          U.$('invSaveBtn').addEventListener('click', async () => {
+            const r = await window.AS_API.callApi('fase5.salvaInventario', {
+              articolo: U.$('invArt').value.trim(), sede: U.$('invSede').value, squadra: U.$('invSq').value.trim(),
+              quantita: parseInt(U.$('invQta').value, 10) || 0, stato: U.$('invSt').value, note: U.$('invNote').value.trim()
+            });
+            U.toast(r.ok ? r.message : r.error);
+            if (r.ok) { m.close(); renderMateriale(root, ctx); }
+          });
+        });
+        pane.querySelectorAll('[data-inv-tog]').forEach((b) => b.addEventListener('click', async () => {
+          const it = inventario.find((x) => x.idItem === b.dataset.invTog);
+          if (!it) return;
+          const nextSt = it.stato === 'DA_REINTEGRARE' ? 'OK' : 'DA_REINTEGRARE';
+          const r = await window.AS_API.callApi('fase5.salvaInventario', { idItem: it.idItem, stato: nextSt });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) renderMateriale(root, ctx);
+        }));
+        pane.querySelectorAll('[data-inv-del]').forEach((b) => b.addEventListener('click', async () => {
+          if (!(await U.confirmModal({ title: 'Rimuovi Articolo', message: 'Eliminare questo articolo dall\'inventario campo?', confirmText: 'Elimina', danger: true }))) return;
+          const r = await window.AS_API.callApi('fase5.eliminaInventario', { idItem: b.dataset.invDel });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) renderMateriale(root, ctx);
         }));
       } else {
         pane.innerHTML = `
@@ -1658,7 +1732,7 @@
     let sortBy = 'RESIDUO';
     let qSearch = '';
     const SCAD_KEY = 'as_f3_scad_rata_v1';
-    let scadenzaRataIso = (function () {
+    let scadenzaRataIso = (ctx.sharedPrefs && ctx.sharedPrefs.scadenzaRataAttiva) || (function () {
       try { return localStorage.getItem(SCAD_KEY) || ''; } catch (_) { return ''; }
     })();
 
@@ -1941,6 +2015,7 @@
                   <span>Scad. rata:</span>
                   <input type="date" id="pagScadRata" class="input input-sm" style="width:136px;padding:4px 6px;" value="${U.esc(scadenzaRataIso)}" title="Imposta data scadenza rata per evidenziare i ritardi">
                 </label>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnGoSimPag">Simulatore Quote</button>
                 <button type="button" class="btn btn-primary btn-sm" id="btnPagLibero">+ Ricevuta Extra</button>
               </div>
             </div>
@@ -2052,9 +2127,17 @@
         }
 
         U.$('pagSearch').addEventListener('input', () => { qSearch = U.$('pagSearch').value; updatePagList(); });
-        U.$('pagScadRata').addEventListener('change', () => {
+        const bSimP = U.$('btnGoSimPag');
+        if (bSimP) bSimP.addEventListener('click', () => { if (window.AS_NAVIGATE) window.AS_NAVIGATE('simulatore'); });
+        U.$('pagScadRata').addEventListener('change', async () => {
           scadenzaRataIso = U.$('pagScadRata').value || '';
           try { localStorage.setItem(SCAD_KEY, scadenzaRataIso); } catch (_) {}
+          if (ctx.sharedPrefs) ctx.sharedPrefs.scadenzaRataAttiva = scadenzaRataIso;
+          if (ctx.mode === 'LIVE') {
+            window.AS_API.callApi('fase5.saveSharedPrefs', { scadenzaRataAttiva: scadenzaRataIso }).then((r) => {
+              if (r && r.ok) U.toast('Scadenza rata sincronizzata per tutti i dispositivi!');
+            });
+          }
           draw();
         });
         U.$('pagSortSel').addEventListener('change', () => { sortBy = U.$('pagSortSel').value; updatePagList(); });

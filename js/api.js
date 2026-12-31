@@ -1,5 +1,5 @@
 /**
- * Client API CORS-safe verso Google Apps Script (POST text/plain) — v5.4.0
+ * Client API CORS-safe verso Google Apps Script (POST text/plain) — v5.5.0
  * Include Cache istantanea in sessionStorage (0 ms cambio pagina) con invalidazione automatica
  * su ogni azione di scrittura e aggiornamento in sottofondo (stale-while-revalidate).
  */
@@ -37,7 +37,11 @@
     'fase5.sponsorList',
     'campo4.valutazioniList',
     'campo4.libreriaList',
-    'campo4.infortuniList'
+    'campo4.infortuniList',
+    'fase5.staffList',
+    'fase5.eventiList',
+    'fase5.inventarioList',
+    'fase5.rinnovoCandidati'
   ]);
 
   const CACHE_TTL_MS = 180000; // 3 minuti di validita per apertura istantanea

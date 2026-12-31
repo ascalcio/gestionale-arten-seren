@@ -1,5 +1,5 @@
 /**
- * App shell PWA — v5.4.0 (Bootstrap Unico) (ASD Arten Seren Calcio).
+ * App shell PWA — v5.5.0 (Menu a 4 Aree, Centro di Comando & Società) (ASD Arten Seren Calcio).
  * Include: Login sicuro, menu dinamico per ruolo (DIREZIONE / SEGRETERIA / MISTER),
  * Dashboard live, Simulatore Sconto Fratelli & Borsa Solidale (esempio reale verificabile),
  * Gestione Utenti/PIN & Config/Audit (solo DIREZIONE) e guida installazione telefono.
@@ -43,6 +43,7 @@
     categorie: CATEGORIE_FALLBACK,
     regoleFuoriQuota: [],
     giorniAlertVisita: 30,
+    sharedPrefs: { scadenzaRataAttiva: '', msgTemplates: {} },
     stagioneAttiva: window.APP_CONFIG.STAGIONE_DEFAULT || '2026/2027',
     simFratelli: [
       { ref: 'FR-1', nome: 'Fratello A (esempio)', categoria: 'GIOVANISSIMI', tipoQuota: 'STANDARD', borsaSolidaleAttiva: false, borsaSolidaleModalita: 'TOTALE', borsaSolidaleImporto: 0 },
@@ -107,38 +108,47 @@
 
   function getMenuForRole(ruolo) {
     const items = [
-      { id: 'dashboard', label: 'Home', fullLabel: 'Dashboard', icon: ICONS.home },
-      { id: 'atleti', label: 'Atleti', fullLabel: 'Atleti & Iscrizioni', icon: ICONS.users },
-      { id: 'visite', label: 'Visite', fullLabel: 'Visite Mediche', icon: ICONS.heart }
+      { id: 'dashboard', group: 'Operativo', label: 'Home', fullLabel: 'Dashboard', icon: ICONS.home },
+      { id: 'atleti', group: 'Operativo', label: 'Atleti', fullLabel: 'Atleti & Iscrizioni', icon: ICONS.users },
+      { id: 'visite', group: 'Operativo', label: 'Visite', fullLabel: 'Visite Mediche', icon: ICONS.heart }
     ];
     if (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA') {
-      items.push({ id: 'pagamenti', label: 'Pagamenti', fullLabel: 'Pagamenti & Incassi', icon: ICONS.calc });
-      items.push({ id: 'genitori', label: 'Famiglie', fullLabel: 'Famiglie & Genitori', icon: ICONS.users });
-      items.push({ id: 'economia', label: 'Ricevute', fullLabel: 'Ricevute & Tesoreria', icon: ICONS.shield });
-      items.push({ id: 'materiale', label: 'Kit', fullLabel: 'Materiale & Listino', icon: ICONS.shield });
-      items.push({ id: 'simulatore', label: 'Quote', fullLabel: 'Quote, Fratelli & Borsa', icon: ICONS.calc });
+      items.push({ id: 'genitori', group: 'Operativo', label: 'Famiglie', fullLabel: 'Famiglie & Genitori', icon: ICONS.users });
+      items.push({ id: 'pagamenti', group: 'Economia', label: 'Pagamenti', fullLabel: 'Pagamenti & Incassi', icon: ICONS.calc });
+      items.push({ id: 'economia', group: 'Economia', label: 'Ricevute', fullLabel: 'Ricevute & Tesoreria', icon: ICONS.shield });
+      items.push({ id: 'materiale', group: 'Economia', label: 'Kit', fullLabel: 'Materiale & Inventario', icon: ICONS.shield });
     }
     if (ruolo === 'DIREZIONE' || ruolo === 'MISTER') {
-      items.push({ id: 'campo', label: 'Campo', fullLabel: 'Allenamenti, Partite & Campi', icon: ICONS.field });
+      items.push({ id: 'campo', group: 'Area Campo', label: 'Campo', fullLabel: 'Allenamenti, Partite & Campi', icon: ICONS.field });
     }
-    items.push({ id: 'comunicazioni', label: 'Avvisi', fullLabel: 'Hub Comunicazioni', icon: ICONS.chat });
+    items.push({ id: 'comunicazioni', group: 'Area Campo', label: 'Avvisi', fullLabel: 'Hub Comunicazioni', icon: ICONS.chat });
     if (ruolo === 'DIREZIONE' || ruolo === 'SEGRETERIA') {
-      items.push({ id: 'strumenti', label: 'Pro', fullLabel: 'Fabbisogno, Pre-iscr. & Export', icon: ICONS.tools });
+      items.push({ id: 'societa', group: 'Società & Direzione', label: 'Società', fullLabel: 'Società, Sponsor & Eventi', icon: ICONS.shield });
+      items.push({ id: 'strumenti', group: 'Società & Direzione', label: 'Pro', fullLabel: 'Strumenti Pro & Stagione', icon: ICONS.tools });
     }
     if (ruolo === 'DIREZIONE') {
-      items.push({ id: 'utenti', label: 'Utenti', fullLabel: 'Utenti, Ruoli & PIN', icon: ICONS.shield });
-      items.push({ id: 'sistema', label: 'Sistema', fullLabel: 'Config & Audit Log', icon: ICONS.shield });
+      items.push({ id: 'utenti', group: 'Società & Direzione', label: 'Utenti', fullLabel: 'Utenti, Ruoli & PIN', icon: ICONS.shield });
+      items.push({ id: 'sistema', group: 'Società & Direzione', label: 'Sistema', fullLabel: 'Config & Audit Log', icon: ICONS.shield });
     }
-    items.push({ id: 'profilo', label: 'Profilo', fullLabel: 'Profilo & Installa App', icon: ICONS.user });
+    items.push({ id: 'profilo', group: 'Società & Direzione', label: 'Profilo', fullLabel: 'Profilo & Installa App', icon: ICONS.user });
     return items;
+  }
+
+  function renderGroupedMenuHtml(items, attrName) {
+    let lastGroup = '';
+    return items.map((it) => {
+      let hdr = '';
+      if (it.group && it.group !== lastGroup) {
+        lastGroup = it.group;
+        hdr = `<div style="font-size:10px;font-weight:800;letter-spacing:.7px;text-transform:uppercase;color:#FF8A2B;opacity:.78;padding:9px 8px 3px;">${esc(it.group)}</div>`;
+      }
+      return `${hdr}<button type="button" class="side-btn ${state.activeView === it.id ? 'active' : ''}" ${attrName}="${it.id}">${it.icon}<span>${esc(it.fullLabel)}</span></button>`;
+    }).join('');
   }
 
   function renderNav() {
     const items = getMenuForRole(state.user.ruolo);
-    const sideHtml = items.map((it) =>
-      `<button type="button" class="side-btn ${state.activeView === it.id ? 'active' : ''}" data-view="${it.id}">${it.icon}<span>${esc(it.fullLabel)}</span></button>`
-    ).join('');
-    $('sideNav').innerHTML = sideHtml;
+    $('sideNav').innerHTML = renderGroupedMenuHtml(items, 'data-view');
 
     const hasMore = items.length > 5;
     const bottomItems = hasMore ? items.slice(0, 4) : items;
@@ -155,9 +165,7 @@
     if (moreBtn) {
       moreBtn.addEventListener('click', () => {
         const dr = $('drawerRoot');
-        dr.innerHTML = `<div class="drawer-backdrop" id="drBack"><div class="drawer-sheet"><div class="drawer-title">Altre sezioni</div>${
-          moreItems.map((it) => `<button type="button" class="side-btn" data-dr-view="${it.id}">${it.icon}<span>${esc(it.fullLabel)}</span></button>`).join('')
-        }</div></div>`;
+        dr.innerHTML = `<div class="drawer-backdrop" id="drBack"><div class="drawer-sheet"><div class="drawer-title">Altre sezioni</div>${renderGroupedMenuHtml(moreItems, 'data-dr-view')}</div></div>`;
         dr.classList.remove('hidden');
         $('drBack').addEventListener('click', (e) => { if (e.target.id === 'drBack') { dr.classList.add('hidden'); dr.innerHTML = ''; } });
         dr.querySelectorAll('[data-dr-view]').forEach((b) => b.addEventListener('click', () => {
@@ -188,6 +196,7 @@
           state.stagioneAttiva = res.data.stagioneAttiva || state.stagioneAttiva;
           if (Array.isArray(res.data.regoleFuoriQuota)) state.regoleFuoriQuota = res.data.regoleFuoriQuota;
           if (res.data.giorniAlertVisita) state.giorniAlertVisita = Number(res.data.giorniAlertVisita);
+          if (res.data.sharedPrefs) state.sharedPrefs = res.data.sharedPrefs;
           state.configLoaded = true;
           if (state.user) {
             $('topbarMeta').textContent = `Stagione ${state.stagioneAttiva} · ${state.user.nomeCompleto}`;
@@ -220,13 +229,13 @@
     renderNav();
     const menu = getMenuForRole(state.user.ruolo);
     const cur = menu.find((m) => m.id === viewId);
-    $('topbarTitle').textContent = cur ? cur.fullLabel : 'Dashboard';
+    $('topbarTitle').textContent = cur ? cur.fullLabel : (viewId === 'simulatore' ? 'Simulatore Quote & Fratelli' : 'Dashboard');
     $('topbarMeta').textContent = `Stagione ${state.stagioneAttiva} · ${state.user.nomeCompleto}`;
 
     const root = $('viewRoot');
     root.innerHTML = window.AS_UTILS && window.AS_UTILS.skeletonHtml ? window.AS_UTILS.skeletonHtml(4) : '<div class="card muted">Caricamento...</div>';
 
-    const f2Ctx = { mode: state.mode, user: state.user, perms: state.perms, categorie: state.categorie, regoleFuoriQuota: state.regoleFuoriQuota, giorniAlertVisita: state.giorniAlertVisita, stagioneAttiva: state.stagioneAttiva, navOpts: navOpts || null };
+    const f2Ctx = { mode: state.mode, user: state.user, perms: state.perms, categorie: state.categorie, regoleFuoriQuota: state.regoleFuoriQuota, giorniAlertVisita: state.giorniAlertVisita, stagioneAttiva: state.stagioneAttiva, sharedPrefs: state.sharedPrefs, navOpts: navOpts || null };
     if (viewId === 'dashboard') return renderDashboard(root);
     if (viewId === 'atleti' && window.AS_FASE2) return window.AS_FASE2.renderAtleti(root, f2Ctx);
     if (viewId === 'visite' && window.AS_FASE2) return window.AS_FASE2.renderVisite(root, f2Ctx);
@@ -237,6 +246,7 @@
     if (viewId === 'simulatore') return renderSimulatore(root);
     if (viewId === 'campo' && window.AS_FASE4) return window.AS_FASE4.renderAreaCampo(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'comunicazioni' && window.AS_FASE5) return window.AS_FASE5.renderComunicazioni(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
+    if (viewId === 'societa' && window.AS_FASE5) return window.AS_FASE5.renderSocieta(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'strumenti' && window.AS_FASE5) return window.AS_FASE5.renderStrumentiPro(root, Object.assign({}, f2Ctx, { stagioneAttiva: state.stagioneAttiva }));
     if (viewId === 'utenti') return renderUtenti(root);
     if (viewId === 'sistema') return renderSistema(root);
@@ -305,6 +315,26 @@
       `;
     }
 
+    const scadImm = Array.isArray(data.scadenzeImminenti) ? data.scadenzeImminenti : [];
+    const scadImmCard = scadImm.length ? `
+      <div class="card card-accent mt-12">
+        <div class="flex between" style="flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px;">
+          <h3 class="card-title" style="margin:0;">🔔 Scadenze Imminenti (prossimi 30 gg)</h3>
+          <span class="badge badge-warn">${scadImm.length} da verificare</span>
+        </div>
+        <div class="grid" style="gap:6px;">
+          ${scadImm.map((s) => `
+            <div class="row-item" data-go="${esc(s.targetView || 'societa')}" style="cursor:pointer;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <span class="badge ${s.scaduta ? 'badge-err' : 'badge-orange'}">${esc(s.tipo)}</span>
+                <strong style="margin-left:5px;font-size:13px;">${esc(s.titolo)}</strong>
+                <div class="muted" style="font-size:11px;">${esc(s.dettaglio || '')}</div>
+              </div>
+              <span class="badge ${s.scaduta ? 'badge-err' : 'badge-warn'}">${s.scaduta ? ('Scaduta ' + Math.abs(s.giorni) + 'gg fa') : (s.giorni === 0 ? 'Oggi' : ('Tra ' + s.giorni + 'gg'))}</span>
+            </div>`).join('')}
+        </div>
+      </div>` : '';
+
     const campoOggiList = Array.isArray(data.campoOggi) ? data.campoOggi : [];
     const canOpenCampo = state.user.ruolo === 'DIREZIONE' || state.user.ruolo === 'MISTER';
     const campoOggiCard = `
@@ -337,6 +367,7 @@
     root.innerHTML = `
       ${compleanniCard}
       <div class="grid kpi-grid">${kpiCards}</div>
+      ${scadImmCard}
       <div class="card mt-16">
         <div class="flex between" style="flex-wrap:wrap;gap:8px;">
           <div>
@@ -897,8 +928,9 @@
   }
 
   function init() {
+    window.AS_NAVIGATE = navigate;
     const verEl = $('sideVersionTag');
-    if (verEl) verEl.textContent = 'v' + ((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '5.3.0');
+    if (verEl) verEl.textContent = 'v' + ((window.APP_CONFIG && window.APP_CONFIG.APP_VERSION) || '5.5.0');
 
     const refBtn = $('globalRefreshBtn');
     if (refBtn) {
@@ -1007,7 +1039,8 @@
               const row = document.querySelector('[data-open-atl="' + idAtleta + '"], [data-open-atleta="' + idAtleta + '"], [data-atleta-id="' + idAtleta + '"]');
               if (row) row.click();
             }, 450);
-          }
+          },
+          (viewTarget, opts) => navigate(viewTarget, opts)
         );
       });
     }
@@ -1025,6 +1058,7 @@
               state.stagioneAttiva = bd.configPublic.stagioneAttiva || state.stagioneAttiva;
               if (Array.isArray(bd.configPublic.regoleFuoriQuota)) state.regoleFuoriQuota = bd.configPublic.regoleFuoriQuota;
               if (bd.configPublic.giorniAlertVisita) state.giorniAlertVisita = Number(bd.configPublic.giorniAlertVisita);
+              if (bd.configPublic.sharedPrefs) state.sharedPrefs = bd.configPublic.sharedPrefs;
               state.configLoaded = true;
             }
           }

@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.3.0-fase2)
+ * Modulo Frontend Fase 2 — Allineato 100% a 04_AnagraficheFase2.gs (v5.5.0-fase2)
  * ASD Arten Seren Calcio: Anagrafiche, Iscrizioni, Visite Mediche, Famiglie & Documenti Drive privati.
  * Aggiornamento v2.1.2:
  *  - Cittadinanza e Nazione di nascita (con supporto estero EE).
@@ -1298,11 +1298,14 @@
       </div>` : ''}
     `;
 
+    const canCampo = ctx.user && (ctx.user.ruolo === 'DIREZIONE' || ctx.user.ruolo === 'MISTER');
     const footerHtml = canWrite(ctx)
       ? `<button type="button" class="btn btn-secondary btn-sm" id="btnGenModuloPdf">Modulo PDF</button>
-         <button type="button" class="btn btn-secondary btn-sm" id="btnRegPagAtl">Registra Pagamento</button>
-         <button type="button" class="btn btn-primary btn-sm" id="btnEditAtl">Modifica dati</button>`
-      : '';
+         <button type="button" class="btn btn-secondary btn-sm" id="btnQuickOrdAtl">+ Ordine Kit</button>
+         <button type="button" class="btn btn-secondary btn-sm" id="btnRegPagAtl">Pagamento</button>
+         ${canCampo ? '<button type="button" class="btn btn-secondary btn-sm" id="btnStoricoCampoAtl">Storico Campo</button>' : ''}
+         <button type="button" class="btn btn-primary btn-sm" id="btnEditAtl">Modifica</button>`
+      : (canCampo ? '<button type="button" class="btn btn-secondary btn-sm" id="btnStoricoCampoAtl">Storico Campo</button>' : '');
     const modal = U.openModal({ title: `${a.cognome} ${a.nome}`, subtitle: `${a.idAtleta} · ${a.categoria || 'Senza categoria'}`, bodyHtml, footerHtml, wide: true });
     if (!modal) return;
 
@@ -1317,6 +1320,74 @@
 
     const bEdit = U.$('btnEditAtl');
     if (bEdit) bEdit.addEventListener('click', () => { modal.close(); openIscrizioneModal(a, ctx, onChanged); });
+
+    const bQuickOrd = U.$('btnQuickOrdAtl');
+    if (bQuickOrd) bQuickOrd.addEventListener('click', async () => {
+      if (ctx.mode !== 'LIVE') { U.toast('Disponibile in modalità LIVE.'); return; }
+      const lRes = await window.AS_API.callApi('listino.list', {});
+      const listino = (lRes.ok && lRes.data && lRes.data.listino) || [];
+      if (!listino.length) { U.toast('Listino vuoto.'); return; }
+      modal.close();
+      const mOrd = U.openModal({
+        title: `Nuovo Ordine Kit · ${a.nomeCompleto}`,
+        subtitle: `${a.categoria || ''} · Taglia salvata: ${a.tagliaAbbigliamento || '—'}`,
+        bodyHtml: `
+          <div class="grid cols-2">
+            <div style="grid-column:1/-1;"><label class="label-sm">Articolo / Kit *</label>
+              <select class="select select-sm" id="qoVoce">${listino.map((x) => `<option value="${U.esc(x.idVoce)}">${U.esc(x.nomeVoce)} (${U.euro(x.prezzoVendita)})</option>`).join('')}</select>
+            </div>
+            <div><label class="label-sm">Quantità</label><input type="number" min="1" value="1" class="input input-sm" id="qoQta"></div>
+            <div><label class="label-sm">Taglia</label><input class="input input-sm" id="qoTag" value="${U.esc(a.tagliaAbbigliamento || '')}" style="text-transform:uppercase;"></div>
+            <div style="grid-column:1/-1;"><label class="toggle-pill"><input type="checkbox" id="qoBorsa"><span>Copri con Borsa Solidale Materiale</span></label></div>
+          </div>`,
+        footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="qoSaveBtn">Salva Ordine</button>'
+      });
+      if (!mOrd) return;
+      U.$('qoSaveBtn').addEventListener('click', async () => {
+        const btn = U.$('qoSaveBtn'); btn.disabled = true; btn.textContent = 'Salvataggio...';
+        const r = await window.AS_API.callApi('ordiniMateriale.save', {
+          isEsterno: false, idAtleta: a.idAtleta,
+          items: [{ idVoce: U.$('qoVoce').value, quantita: Math.max(1, parseInt(U.$('qoQta').value, 10) || 1), taglia: U.$('qoTag').value.trim().toUpperCase() }],
+          borsaSolidaleAttiva: U.$('qoBorsa').checked
+        });
+        btn.disabled = false; btn.textContent = 'Salva Ordine';
+        U.toast(r.ok ? r.message : r.error);
+        if (r.ok) { mOrd.close(); if (onChanged) onChanged(); }
+      });
+    });
+
+    const bStorCampo = U.$('btnStoricoCampoAtl');
+    if (bStorCampo) bStorCampo.addEventListener('click', async () => {
+      if (ctx.mode !== 'LIVE') { U.toast('Disponibile in modalità LIVE.'); return; }
+      modal.close();
+      const ms = U.openModal({
+        title: `Storico Campo · ${a.nomeCompleto}`,
+        subtitle: 'Presenze allenamenti & minutaggio partite',
+        bodyHtml: U.skeletonHtml ? U.skeletonHtml(3) : '<div class="muted">Caricamento...</div>',
+        wide: true
+      });
+      if (!ms) return;
+      const r = await window.AS_API.callApi('campo4.storicoGiocatore', { idAtleta: a.idAtleta });
+      if (!r.ok || !r.data) { ms.body.innerHTML = `<div class="alert alert-err">${U.esc(r.error || 'Errore caricamento.')}</div>`; return; }
+      const rep = r.data.riepilogo || {};
+      const seds = r.data.sedute || [];
+      const parts = r.data.partite || [];
+      ms.body.innerHTML = `
+        <div class="grid kpi-grid">
+          <div class="kpi"><div class="kpi-label">Presenze</div><div class="kpi-val" style="color:${rep.percPresenze >= 80 ? 'var(--ok)' : 'var(--warn)'};">${rep.percPresenze || 0}%</div><div class="kpi-sub">${rep.presenti || 0}/${rep.totaleSedute || 0} sedute</div></div>
+          <div class="kpi"><div class="kpi-label">Assenze</div><div class="kpi-val">${rep.assenze || 0}</div><div class="kpi-sub">Inf: ${rep.infortuni || 0} · Mal: ${rep.malattie || 0}</div></div>
+          <div class="kpi"><div class="kpi-label">Partite</div><div class="kpi-val orange">${rep.partiteGiocate || 0}</div><div class="kpi-sub">${rep.minutiPartite || 0}' tot</div></div>
+          <div class="kpi"><div class="kpi-label">Impegno</div><div class="kpi-val" style="font-size:16px;"><span style="color:#4ADE80;">+${rep.topCount || 0}</span> / <span style="color:#F87171;">−${rep.bassoCount || 0}</span></div></div>
+        </div>
+        <div class="form-section mt-12">
+          <div class="form-section-title">Ultimi Allenamenti (${seds.length})</div>
+          ${seds.length === 0 ? '<div class="muted" style="font-size:12px;">Nessuna seduta registrata.</div>' : seds.slice(0, 12).map((s) => `<div class="sum-line"><span>${U.fmtDataIta(s.data)} · ${U.esc(s.categoria || '')}</span><span class="badge ${s.stato === 'PRESENTE' ? 'badge-ok' : 'badge-err'}">${s.stato === 'PRESENTE' ? 'PRESENTE' : ('ASSENTE' + (s.motivo ? ' · ' + s.motivo : ''))}</span></div>`).join('')}
+        </div>
+        <div class="form-section mt-12">
+          <div class="form-section-title">Ultime Partite (${parts.length})</div>
+          ${parts.length === 0 ? '<div class="muted" style="font-size:12px;">Nessuna partita registrata.</div>' : parts.slice(0, 10).map((p) => `<div class="sum-line"><span>${U.fmtDataIta(p.data)} · vs ${U.esc(p.avversario)} (${U.esc(p.risultato)})</span><strong class="mono">${p.minutiTotali || 0}' · ${U.esc(p.impegno)}</strong></div>`).join('')}
+        </div>`;
+    });
     let lastGeneratedModDocId = '';
     async function runGeneratePreviewModulo() {
       const stBox = U.$('modStatusBox');
@@ -1833,7 +1904,10 @@
       <div class="card">
         <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
           <h2 class="card-title" style="margin:0;">Famiglie &amp; Genitori deduplicati (${genitori.length})</h2>
-          ${canWrite(ctx) ? `<button type="button" class="btn btn-secondary btn-sm" id="btnRecalcFam">Ricalcola sconti fratelli</button>` : ''}
+          <div class="flex gap-8" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnGoSimFam">Simulatore Quote</button>
+            ${canWrite(ctx) ? `<button type="button" class="btn btn-secondary btn-sm" id="btnRecalcFam">Ricalcola sconti fratelli</button>` : ''}
+          </div>
         </div>
         <div class="table-wrap mt-12">
           <table class="data-table">
@@ -1863,6 +1937,8 @@
       const g = genitori.find((x) => x.idGenitore === b.dataset.openFam);
       if (g) openNucleoFamiliareModal(g, ctx, () => renderGenitori(root, ctx));
     }));
+    const bSimF = U.$('btnGoSimFam');
+    if (bSimF) bSimF.addEventListener('click', () => { if (window.AS_NAVIGATE) window.AS_NAVIGATE('simulatore'); });
     const bRec = U.$('btnRecalcFam');
     if (bRec) bRec.addEventListener('click', async () => {
       if (ctx.mode === 'LIVE') {

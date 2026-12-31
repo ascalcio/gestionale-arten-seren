@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.4.0 — Stadium Night Pro Edition (Conferme, Valutazioni, Libreria & Infortuni))
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.5.0 — Stadium Night Pro Edition (Appello Offline & Gestione Trasferte/Mezzi))
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -479,6 +479,9 @@
       partData: oggi,
       partAvversario: '',
       partLuogo: 'CASA',
+      partMezzo: 'AUTO_GENITORI',
+      partRitrovo: '',
+      partPassaggi: '',
       partNote: '',
       partTempi: [{ nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }, { nostri: 0, avversario: 0 }],
       partPool: [],
@@ -542,13 +545,44 @@
     }
     applyIdealMinFromCat();
 
+    const ROSTER_CACHE_KEY = 'as_f4_offline_roster_v1';
+    const PENDING_SED_KEY = 'as_f4_pending_sedute_v1';
+    function getPendingSedute() {
+      try { return JSON.parse(localStorage.getItem(PENDING_SED_KEY) || '[]') || []; } catch (_) { return []; }
+    }
+    function setPendingSedute(arr) {
+      try { localStorage.setItem(PENDING_SED_KEY, JSON.stringify(arr || [])); } catch (_) {}
+    }
+    function saveOfflineRoster(catsKey, data) {
+      try {
+        const all = JSON.parse(localStorage.getItem(ROSTER_CACHE_KEY) || '{}') || {};
+        all[catsKey] = { ts: Date.now(), giocatori: data.giocatori || [], nonDisponibili: data.nonDisponibili || [] };
+        localStorage.setItem(ROSTER_CACHE_KEY, JSON.stringify(all));
+      } catch (_) {}
+    }
+    function loadOfflineRoster(catsKey) {
+      try {
+        const all = JSON.parse(localStorage.getItem(ROSTER_CACHE_KEY) || '{}') || {};
+        return all[catsKey] || null;
+      } catch (_) { return null; }
+    }
+
     async function loadAppello(preserveAssenti) {
       if (!S.catsSel.length) { S.appello = []; S.appelloNonDisp = []; return; }
+      const catsKey = S.catsSel.slice().sort().join('+');
       const r = await window.AS_API.callApi('campo4.giocatoriAppello', { categorie: S.catsSel, dataSeduta: S.dataSeduta });
       if (r.ok && r.data) {
         S.appello = r.data.giocatori || [];
         S.appelloNonDisp = r.data.nonDisponibili || [];
+        saveOfflineRoster(catsKey, r.data);
         if (!preserveAssenti) { S.assentiIds = new Set(); S.assentiMotivi = {}; }
+      } else {
+        const cached = loadOfflineRoster(catsKey);
+        if (cached && Array.isArray(cached.giocatori)) {
+          S.appello = cached.giocatori;
+          S.appelloNonDisp = cached.nonDisponibili || [];
+          U.toast('Modalità offline: caricata l\'ultima rosa salvata sul dispositivo.');
+        }
       }
     }
 
@@ -911,8 +945,14 @@
       const totMinEff = FASI_ORDER.reduce((sum, k) => sum + (S.fasiSel[k].length ? (Number(S.fasiMin[k]) || 0) : 0), 0);
       const denomBar = Math.max(idealeMin, totMinEff, 1);
       const catsList = isSup ? init.tutteCategorie : init.mieCategorie;
+      const pendingList = getPendingSedute();
 
       body.innerHTML = `
+        ${pendingList.length ? `
+        <div class="alert alert-warn mb-12" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span><strong>📡 ${pendingList.length} sedut${pendingList.length === 1 ? 'a' : 'e'} salvat${pendingList.length === 1 ? 'a' : 'e'} offline</strong> in attesa di invio al database.</span>
+          <button type="button" class="btn btn-primary btn-sm" id="f4SyncPendingBtn">Invia ora</button>
+        </div>` : ''}
         <div class="card card-accent">
           <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
@@ -1067,6 +1107,24 @@
         </div>
       `;
 
+      const btnSyncP = U.$('f4SyncPendingBtn');
+      if (btnSyncP) btnSyncP.addEventListener('click', async () => {
+        const q = getPendingSedute();
+        if (!q.length) return;
+        btnSyncP.disabled = true; btnSyncP.textContent = 'Invio...';
+        const rem = [];
+        let okCnt = 0;
+        for (const item of q) {
+          const r = await window.AS_API.callApi('campo4.salvaSeduta', item);
+          if (r && r.ok) okCnt++;
+          else rem.push(item);
+        }
+        setPendingSedute(rem);
+        U.toast(okCnt ? (`Sincronizzate ${okCnt} sedute offline!`) : 'Rete ancora assente: riprova più tardi.');
+        if (okCnt) await loadStats();
+        drawBody();
+      });
+
       const btnClrDr = U.$('f4ClearDraftBtn');
       if (btnClrDr) btnClrDr.addEventListener('click', () => {
         clearSedutaDraft();
@@ -1204,7 +1262,7 @@
         if (!totEx) { U.toast('Seleziona almeno un tema in una delle 4 fasi FIGC.'); return; }
         const btn = U.$('f4SaveSedBtn');
         btn.disabled = true; btn.textContent = 'Salvataggio...';
-        const r = await window.AS_API.callApi('campo4.salvaSeduta', {
+        const sedPayload = {
           idSchedaModifica: S.editIdScheda,
           data: S.dataSeduta,
           categorie: S.catsSel,
@@ -1218,8 +1276,18 @@
           note: S.noteSeduta,
           assentiIds: Array.from(S.assentiIds),
           assentiMotivi: S.assentiMotivi
-        });
+        };
+        const r = await window.AS_API.callApi('campo4.salvaSeduta', sedPayload);
         btn.disabled = false;
+        if (!r.ok && (!navigator.onLine || (r.error && r.error.indexOf('contattare il server') !== -1))) {
+          const pend = getPendingSedute();
+          pend.push(sedPayload);
+          setPendingSedute(pend);
+          clearSedutaDraft();
+          U.toast('Sei offline! Seduta salvata sul telefono: premi "Invia ora" appena torna il segnale.');
+          drawBody();
+          return;
+        }
         U.toast(r.ok ? r.message : r.error);
         if (r.ok) {
           S.editIdScheda = '';
@@ -2286,6 +2354,21 @@
               <button type="button" class="f4-campo-opt ${isCasa ? 'active' : ''}" data-pluogo="CASA">In Casa (Arten Seren 1ª)</button>
               <button type="button" class="f4-campo-opt ${!isCasa ? 'active' : ''}" data-pluogo="TRASFERTA">Fuori Casa (Arten Seren 2ª)</button>
             </div>
+            ${!isCasa ? `
+            <div class="mt-8" style="padding:10px;border-radius:10px;border:1px solid rgba(255,106,0,0.35);background:rgba(255,106,0,0.06);">
+              <div style="font-size:11.5px;font-weight:800;color:#FFA347;margin-bottom:6px;">🚐 Logistica Trasferta &amp; Mezzi</div>
+              <div class="grid cols-2">
+                <div><label class="label-sm">Mezzo</label>
+                  <select class="select select-sm" id="pMezzoSel">
+                    <option value="PULMINO" ${S.partMezzo === 'PULMINO' ? 'selected' : ''}>Pulmino Societario</option>
+                    <option value="AUTO_GENITORI" ${S.partMezzo === 'AUTO_GENITORI' ? 'selected' : ''}>Auto Genitori / Dirigenti</option>
+                    <option value="MISTO" ${S.partMezzo === 'MISTO' ? 'selected' : ''}>Pulmino + Auto</option>
+                  </select>
+                </div>
+                <div><label class="label-sm">Ora/Luogo ritrovo</label><input class="input input-sm" id="pRitrovoInp" value="${U.esc(S.partRitrovo)}" placeholder="es. 13:30 Rasai"></div>
+                <div style="grid-column:1/-1;"><label class="label-sm">Autisti / Passaggi disponibili</label><input class="input input-sm" id="pPassaggiInp" value="${U.esc(S.partPassaggi)}" placeholder="es. Mario (4 posti), Luca (3 posti)..."></div>
+              </div>
+            </div>` : ''}
 
             <div class="mt-12">
               <label class="label-sm">Risultato per singolo tempo (${numTempi} tempi)</label>
@@ -2507,6 +2590,9 @@
           drawBody();
         }));
         U.$('pNoteInp').addEventListener('input', (e) => { S.partNote = e.target.value; });
+        const bMez = U.$('pMezzoSel'); if (bMez) bMez.addEventListener('change', (e) => { S.partMezzo = e.target.value; });
+        const bRit = U.$('pRitrovoInp'); if (bRit) bRit.addEventListener('input', (e) => { S.partRitrovo = e.target.value; });
+        const bPas = U.$('pPassaggiInp'); if (bPas) bPas.addEventListener('input', (e) => { S.partPassaggi = e.target.value; });
 
         const btnCanP = U.$('pCancelEditBtn');
         if (btnCanP) btnCanP.addEventListener('click', () => {
@@ -2541,7 +2627,9 @@
             luogo: S.partLuogo,
             tempiPunteggi: S.partTempi.slice(0, numTempi),
             convocati: convList,
-            note: S.partNote
+            note: (!isCasa && (S.partRitrovo || S.partPassaggi || S.partMezzo))
+              ? (`[TRASFERTA: ${S.partMezzo}${S.partRitrovo ? ' | Ritrovo: ' + S.partRitrovo : ''}${S.partPassaggi ? ' | Passaggi: ' + S.partPassaggi : ''}] ` + (S.partNote || '').replace(/\[TRASFERTA:[^\]]*\]\s*/gi, '')).trim()
+              : S.partNote
           });
           btn.disabled = false;
           U.toast(r.ok ? r.message : r.error);

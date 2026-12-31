@@ -1,5 +1,5 @@
 /* Service Worker — cache della sola shell statica (mai cache delle API con dati sensibili). */
-const CACHE_NAME = 'arten-seren-shell-v5.5.0';
+const CACHE_NAME = 'arten-seren-shell-v6.0.0';
 const APP_SHELL = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const APP_SHELL = [
   './js/fase3.js',
   './js/fase4.js',
   './js/fase5.js',
+  './js/fase6.js',
   './js/app.js',
   './js/dashboardPro.js',
   './js/stadiumNightUI.js',

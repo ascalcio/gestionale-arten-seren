@@ -1,6 +1,6 @@
 /**
  * Modulo Frontend Fase 3.5 — 4 Tipi Ricevute PDF, Pagamenti Iscrizioni, Materiale (Soci + Esterni) & Grafici Tesoreria
- * ASD Arten Seren Calcio (v5.3.0-fase3.9)
+ * ASD Arten Seren Calcio (v5.4.0-fase3.10)
  */
 (function () {
   const U = window.AS_UTILS;
@@ -1657,6 +1657,10 @@
     let filtro = (ctx.navOpts && ctx.navOpts.filtro) || 'DA_PAGARE';
     let sortBy = 'RESIDUO';
     let qSearch = '';
+    const SCAD_KEY = 'as_f3_scad_rata_v1';
+    let scadenzaRataIso = (function () {
+      try { return localStorage.getItem(SCAD_KEY) || ''; } catch (_) { return ''; }
+    })();
 
     function semStato(dovuto, pagato, residuo, prefix) {
       const d = Number(dovuto || 0), p = Number(pagato || 0), r = Number(residuo || 0);
@@ -1910,7 +1914,10 @@
     }
 
     function draw() {
+      const oggiIso = U.todayIsoLocal();
+      const isOverdue = (g) => g.totResiduo > 0 && Boolean(scadenzaRataIso && oggiIso > scadenzaRataIso);
       const nDaPagare = giocatori.filter((g) => g.totResiduo > 0).length;
+      const nInRitardo = giocatori.filter(isOverdue).length;
       const nRicDaInv = giocatori.filter((g) => g.ricDaInviare.length > 0).length;
       const nEstDaPag = ordiniEsterni.filter((o) => o.residuoFamiglia > 0).length;
 
@@ -1928,12 +1935,18 @@
         pane.innerHTML = `
           <div class="card">
             <div class="flex between" style="flex-wrap:wrap;gap:8px;align-items:center;">
-              <input type="search" id="pagSearch" class="input input-sm" style="max-width:260px;" autocomplete="off" placeholder="Cerca atleta..." value="${U.esc(qSearch)}">
-              <button type="button" class="btn btn-primary btn-sm" id="btnPagLibero">+ Ricevuta Extra / Donazione</button>
+              <input type="search" id="pagSearch" class="input input-sm" style="max-width:240px;" autocomplete="off" placeholder="Cerca atleta..." value="${U.esc(qSearch)}">
+              <div class="flex gap-8" style="align-items:center;flex-wrap:wrap;">
+                <label class="muted" style="font-size:11px;display:inline-flex;align-items:center;gap:5px;">
+                  <span>Scad. rata:</span>
+                  <input type="date" id="pagScadRata" class="input input-sm" style="width:136px;padding:4px 6px;" value="${U.esc(scadenzaRataIso)}" title="Imposta data scadenza rata per evidenziare i ritardi">
+                </label>
+                <button type="button" class="btn btn-primary btn-sm" id="btnPagLibero">+ Ricevuta Extra</button>
+              </div>
             </div>
             <div class="flex between mt-8" style="flex-wrap:wrap;gap:8px;align-items:center;">
               <div class="chip-row">
-                ${[['DA_PAGARE',`Da pagare (${nDaPagare})`],['DA_INVIARE',`Ricevute da inviare (${nRicDaInv})`],['SALDATI','Tutto saldato'],['TUTTI',`Tutti (${giocatori.length})`]]
+                ${[['DA_PAGARE',`Da pagare (${nDaPagare})`],['IN_RITARDO',`In ritardo (${nInRitardo})`],['DA_INVIARE',`Ricevute da inviare (${nRicDaInv})`],['SALDATI','Tutto saldato'],['TUTTI',`Tutti (${giocatori.length})`]]
                   .map(([k, l]) => `<button type="button" class="chip ${filtro === k ? 'active' : ''}" data-pfi="${k}">${l}</button>`).join('')}
               </div>
               <select id="pagSortSel" class="as-sort-sel" aria-label="Ordina">
@@ -1950,6 +1963,7 @@
           const q = qSearch.trim().toLowerCase();
           const list = giocatori.filter((g) => {
             if (filtro === 'DA_PAGARE' && g.totResiduo <= 0) return false;
+            if (filtro === 'IN_RITARDO' && !isOverdue(g)) return false;
             if (filtro === 'DA_INVIARE' && g.ricDaInviare.length === 0) return false;
             if (filtro === 'SALDATI' && g.totResiduo > 0) return false;
             if (q && !(`${g.isc.nomeCompleto} ${g.isc.categoria}`).toLowerCase().includes(q)) return false;
@@ -1989,6 +2003,7 @@
                   <span class="as-sem ${g.semIsc.cls}"><span class="as-sem-dot"></span>${U.esc(g.semIsc.label)}</span>
                   ${g.semMat ? `<span class="as-sem ${g.semMat.cls}"><span class="as-sem-dot"></span>${U.esc(g.semMat.label)}</span>` : ''}
                   ${g.semExtra ? `<span class="as-sem ${g.semExtra.cls}"><span class="as-sem-dot"></span>${U.esc(g.semExtra.label)}</span>` : ''}
+                  ${isOverdue(g) ? `<span class="as-sem as-sem-err"><span class="as-sem-dot"></span>Rata scaduta (${U.fmtDataIta(scadenzaRataIso)})</span>` : ''}
                   ${g.ricDaInviare.length > 0 ? `<span class="as-sem as-sem-warn"><span class="as-sem-dot"></span>📩 ${g.ricDaInviare.length} ricevut${g.ricDaInviare.length === 1 ? 'a' : 'e'} da inviare</span>` : ''}
                 </div>
               </div>`;
@@ -2037,6 +2052,11 @@
         }
 
         U.$('pagSearch').addEventListener('input', () => { qSearch = U.$('pagSearch').value; updatePagList(); });
+        U.$('pagScadRata').addEventListener('change', () => {
+          scadenzaRataIso = U.$('pagScadRata').value || '';
+          try { localStorage.setItem(SCAD_KEY, scadenzaRataIso); } catch (_) {}
+          draw();
+        });
         U.$('pagSortSel').addEventListener('change', () => { sortBy = U.$('pagSortSel').value; updatePagList(); });
         pane.querySelectorAll('[data-pfi]').forEach((b) => b.addEventListener('click', () => { filtro = b.dataset.pfi; updatePagList(); }));
         U.$('btnPagLibero').addEventListener('click', () => openRegistraPagamentoModal({}, ctx, () => renderPagamenti(root, ctx)));

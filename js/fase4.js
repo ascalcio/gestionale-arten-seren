@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 4 — Area Campo & Mister (v5.3.0 — Stadium Night Pro Edition)
+ * Modulo Frontend Fase 4 — Area Campo & Mister (v5.4.0 — Stadium Night Pro Edition (Conferme, Valutazioni, Libreria & Infortuni))
  * ASD Arten Seren Calcio:
  *  - Icone Duotone Neon + 16 disegni tattici neon per le 4 Fasi FIGC e 12 sotto-fasi
  *  - Selettore categorie dark-glass con LED neon
@@ -612,6 +612,258 @@
       }
     }
 
+
+    // ---- Conferme Convocati (localStorage per categoria + dataEvento) ----
+    function getConvStatoKey() { return 'as_f4_conv_stato_v1::' + S.convCat + '::' + S.convData; }
+    function getConvStatiMap() {
+      try { return JSON.parse(localStorage.getItem(getConvStatoKey()) || '{}') || {}; } catch (_) { return {}; }
+    }
+    function cycleConvStato(idAtleta) {
+      const map = getConvStatiMap();
+      const cur = map[idAtleta] || 'CONFERMATO';
+      const next = cur === 'CONFERMATO' ? 'IN_DUBBIO' : (cur === 'IN_DUBBIO' ? 'ASSENTE' : 'CONFERMATO');
+      map[idAtleta] = next;
+      try { localStorage.setItem(getConvStatoKey(), JSON.stringify(map)); } catch (_) {}
+      return next;
+    }
+
+    async function openLibreriaEserciziModal() {
+      const m = U.openModal({
+        title: 'Libreria Esercizi Societaria',
+        subtitle: 'Archivio condiviso DT & Mister per le 4 Fasi FIGC',
+        bodyHtml: '<div id="f4LibWrap">' + (U.skeletonHtml ? U.skeletonHtml(3) : '<div class="muted">Caricamento...</div>') + '</div>',
+        footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="f4AddEsBtn">+ Nuovo Esercizio</button>',
+        wide: true
+      });
+      if (!m) return;
+      let faseFlt = 'tutte';
+      let esercizi = [];
+      async function refreshLib() {
+        const r = await window.AS_API.callApi('campo4.libreriaList', {});
+        esercizi = (r.ok && r.data && r.data.esercizi) || [];
+        drawLib();
+      }
+      function drawLib() {
+        const wrap = U.$('f4LibWrap');
+        if (!wrap) return;
+        const list = esercizi.filter((e) => faseFlt === 'tutte' || e.fase === faseFlt);
+        wrap.innerHTML = `
+          <div class="chip-row mb-12">
+            ${[['tutte','Tutte'],['attivazione','1. Attivazione'],['analitica','2. Analitica'],['situazionale','3. Situazionale'],['partita','4. Partita']]
+              .map(([k, l]) => `<button type="button" class="chip ${faseFlt === k ? 'active' : ''}" data-lf="${k}">${l}</button>`).join('')}
+          </div>
+          ${list.length === 0 ? '<div class="muted" style="font-size:12.5px;">Nessun esercizio salvato in questa fase. Clicca "+ Nuovo Esercizio" per aggiungerlo.</div>' : list.map((e) => `
+            <div class="row-item mt-8" style="display:block;">
+              <div class="flex between" style="align-items:center;gap:8px;flex-wrap:wrap;">
+                <div>
+                  <strong>${U.esc(e.titolo)}</strong>
+                  <span class="badge badge-orange" style="margin-left:5px;">${U.esc(e.fase.toUpperCase())}</span>
+                  <span class="badge badge-muted" style="margin-left:4px;">${U.esc(e.fasciaEta)} · ${e.durataMin}'</span>
+                </div>
+                <div class="flex gap-8">
+                  ${e.linkRisorsa ? `<a href="${U.esc(e.linkRisorsa)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Apri link ↗</a>` : ''}
+                  <button type="button" class="btn btn-danger btn-sm" data-del-es="${U.esc(e.idEsercizio)}">✕</button>
+                </div>
+              </div>
+              ${e.descrizione ? `<div class="muted" style="font-size:12px;margin-top:4px;">${U.esc(e.descrizione)}</div>` : ''}
+              <div class="muted" style="font-size:10.5px;margin-top:3px;">Autore: ${U.esc(e.autore || 'Staff')}</div>
+            </div>`).join('')}
+        `;
+        wrap.querySelectorAll('[data-lf]').forEach((b) => b.addEventListener('click', () => { faseFlt = b.dataset.lf; drawLib(); }));
+        wrap.querySelectorAll('[data-del-es]').forEach((b) => b.addEventListener('click', async () => {
+          if (!(await U.confirmModal({ title: 'Elimina Esercizio', message: 'Rimuovere questo esercizio dalla libreria?', confirmText: 'Elimina', danger: true }))) return;
+          const r = await window.AS_API.callApi('campo4.eliminaEsercizio', { idEsercizio: b.dataset.delEs });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) refreshLib();
+        }));
+      }
+      U.$('f4AddEsBtn').addEventListener('click', () => {
+        const m2 = U.openModal({
+          title: 'Nuovo Esercizio in Libreria',
+          bodyHtml: `
+            <div class="grid cols-2">
+              <div style="grid-column:1/-1;"><label class="label-sm">Titolo esercizio *</label><input class="input input-sm" id="esTit" placeholder="es. Torello 4c2 con transizione"></div>
+              <div><label class="label-sm">Fase FIGC</label>
+                <select class="select select-sm" id="esFase">
+                  <option value="attivazione">1. Attivazione</option>
+                  <option value="analitica">2. Analitica</option>
+                  <option value="situazionale">3. Situazionale</option>
+                  <option value="partita">4. Partita</option>
+                </select>
+              </div>
+              <div><label class="label-sm">Durata (min)</label><input type="number" min="5" max="90" class="input input-sm" id="esDur" value="15"></div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Fascia d'età / Categoria</label><input class="input input-sm" id="esEta" value="TUTTE" placeholder="es. PULCINI / ESORDIENTI"></div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Descrizione / Varianti</label><textarea class="input input-sm" id="esDesc" rows="3"></textarea></div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Link schema / video (opz.)</label><input class="input input-sm" id="esLnk" placeholder="https://..."></div>
+            </div>`,
+          footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="esSaveBtn">Salva Esercizio</button>'
+        });
+        if (!m2) return;
+        U.$('esSaveBtn').addEventListener('click', async () => {
+          const r = await window.AS_API.callApi('campo4.salvaEsercizio', {
+            titolo: U.$('esTit').value.trim(),
+            fase: U.$('esFase').value,
+            durataMin: parseInt(U.$('esDur').value, 10) || 15,
+            fasciaEta: U.$('esEta').value.trim(),
+            descrizione: U.$('esDesc').value.trim(),
+            linkRisorsa: U.$('esLnk').value.trim()
+          });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) { m2.close(); openLibreriaEserciziModal(); }
+        });
+      });
+      refreshLib();
+    }
+
+    async function openInfortuniModal() {
+      const m = U.openModal({
+        title: 'Registro Infortuni & Rientro',
+        subtitle: 'Monitoraggio stop e date previste di rientro in gruppo',
+        bodyHtml: '<div id="f4InfWrap">' + (U.skeletonHtml ? U.skeletonHtml(3) : '<div class="muted">Caricamento...</div>') + '</div>',
+        footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="f4AddInfBtn">+ Registra Infortunio</button>',
+        wide: true
+      });
+      if (!m) return;
+      async function refreshInf() {
+        const r = await window.AS_API.callApi('campo4.infortuniList', {});
+        const list = (r.ok && r.data && r.data.infortuni) || [];
+        const wrap = U.$('f4InfWrap');
+        if (!wrap) return;
+        const attivi = list.filter((x) => x.stato !== 'RIENTRATO');
+        const chiusi = list.filter((x) => x.stato === 'RIENTRATO').slice(0, 8);
+        wrap.innerHTML = `
+          <div style="font-weight:800;font-size:12.5px;color:#FCA5A5;margin-bottom:6px;">Attualmente Fermi (${attivi.length})</div>
+          ${attivi.length === 0 ? '<div class="muted" style="font-size:12.5px;">Nessun giocatore infortunato al momento.</div>' : attivi.map((x) => `
+            <div class="f4-conv-card" style="border-color:rgba(239,68,68,0.4);background:rgba(239,68,68,0.08);">
+              <div>
+                <strong>${U.esc(x.nomeAtleta)}</strong> <span class="badge badge-muted">${U.esc(x.categoria)}</span>
+                <div style="font-size:11.5px;color:#FCA5A5;">${U.esc(x.tipoInfortunio)} · Stop dal ${U.fmtDataIta(x.dataStop)}${x.dataRientroPrevista ? ' · Rientro prev: ' + U.fmtDataIta(x.dataRientroPrevista) : ''}</div>
+                ${x.note ? `<div class="muted" style="font-size:11px;">${U.esc(x.note)}</div>` : ''}
+              </div>
+              <button type="button" class="btn btn-primary btn-sm" data-chiudi-inf="${U.esc(x.idInfortunio)}">✓ Rientrato</button>
+            </div>`).join('')}
+          ${chiusi.length ? `
+            <details class="mt-12"><summary class="muted" style="font-size:12px;cursor:pointer;">Storico rientrati (${chiusi.length})</summary>
+              <div class="mt-8">${chiusi.map((x) => `<div class="f4-conv-card" style="opacity:.7;"><div><strong>${U.esc(x.nomeAtleta)}</strong> · ${U.esc(x.tipoInfortunio)}</div><span class="badge badge-ok">Rientrato ${U.fmtDataIta(x.dataRientroEffettiva)}</span></div>`).join('')}</div>
+            </details>` : ''}
+        `;
+        wrap.querySelectorAll('[data-chiudi-inf]').forEach((b) => b.addEventListener('click', async () => {
+          const r2 = await window.AS_API.callApi('campo4.chiudiInfortunio', { idInfortunio: b.dataset.chiudiInf });
+          U.toast(r2.ok ? r2.message : r2.error);
+          if (r2.ok) refreshInf();
+        }));
+      }
+      U.$('f4AddInfBtn').addEventListener('click', async () => {
+        const aRes = await window.AS_API.callApi('atleti.list', {});
+        const atls = (aRes.ok && aRes.data && aRes.data.atleti) || [];
+        const m2 = U.openModal({
+          title: 'Nuovo Infortunio / Stop',
+          bodyHtml: `
+            <div class="grid cols-2">
+              <div style="grid-column:1/-1;"><label class="label-sm">Atleta *</label>
+                <select class="select select-sm" id="infAtl">${atls.map((a) => `<option value="${U.esc(a.idAtleta)}" data-cat="${U.esc(a.categoria || '')}">${U.esc(a.nomeCompleto)} (${U.esc(a.categoria || '—')})</option>`).join('')}</select>
+              </div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Tipo infortunio *</label><input class="input input-sm" id="infTipo" placeholder="es. Distorsione caviglia, risentimento muscolare..."></div>
+              <div><label class="label-sm">Data stop</label><input type="date" class="input input-sm" id="infStop" value="${oggi}"></div>
+              <div><label class="label-sm">Rientro previsto (opz.)</label><input type="date" class="input input-sm" id="infPrev"></div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Note</label><input class="input input-sm" id="infNote"></div>
+            </div>`,
+          footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="infSaveBtn">Salva</button>'
+        });
+        if (!m2) return;
+        U.$('infSaveBtn').addEventListener('click', async () => {
+          const sel = U.$('infAtl');
+          const cat = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].dataset.cat : '';
+          const r = await window.AS_API.callApi('campo4.salvaInfortunio', {
+            idAtleta: sel.value, categoria: cat,
+            tipoInfortunio: U.$('infTipo').value.trim(),
+            dataStop: U.$('infStop').value,
+            dataRientroPrevista: U.$('infPrev').value,
+            note: U.$('infNote').value.trim()
+          });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) { m2.close(); openInfortuniModal(); }
+        });
+      });
+      refreshInf();
+    }
+
+    async function openValutazioniModal() {
+      const m = U.openModal({
+        title: 'Valutazioni Periodiche (DT & Mister)',
+        subtitle: 'Schede tecniche trimestrali per composizione rose future',
+        bodyHtml: '<div id="f4ValWrap">' + (U.skeletonHtml ? U.skeletonHtml(3) : '<div class="muted">Caricamento...</div>') + '</div>',
+        footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="f4AddValBtn">+ Nuova Valutazione</button>',
+        wide: true
+      });
+      if (!m) return;
+      async function refreshVal() {
+        const r = await window.AS_API.callApi('campo4.valutazioniList', {});
+        const list = (r.ok && r.data && r.data.valutazioni) || [];
+        const wrap = U.$('f4ValWrap');
+        if (!wrap) return;
+        wrap.innerHTML = list.length === 0 ? '<div class="muted" style="font-size:12.5px;">Nessuna valutazione registrata in stagione.</div>' : list.map((v) => `
+          <div class="row-item mt-8" style="display:block;">
+            <div class="flex between" style="align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong>${U.esc(v.nomeAtleta)}</strong>
+                <span class="badge badge-orange" style="margin-left:5px;">${U.esc(v.periodo)}</span>
+                <span class="badge badge-muted" style="margin-left:4px;">${U.esc(v.categoria)}</span>
+              </div>
+              <button type="button" class="btn btn-danger btn-sm" data-del-val="${U.esc(v.idValutazione)}">✕</button>
+            </div>
+            <div class="muted" style="font-size:11.5px;margin-top:4px;">
+              Impegno: <strong>${v.impegno}/5</strong> · Tecnica: <strong>${v.tecnica}/5</strong> · Tattica: <strong>${v.tattica}/5</strong> · Comport.: <strong>${v.comportamento}/5</strong>
+              ${v.ruoloConsigliato ? ' · Ruolo: <strong>' + U.esc(v.ruoloConsigliato) + '</strong>' : ''}
+            </div>
+            ${v.note ? `<div style="font-size:12px;margin-top:3px;">"${U.esc(v.note)}"</div>` : ''}
+          </div>`).join('');
+        wrap.querySelectorAll('[data-del-val]').forEach((b) => b.addEventListener('click', async () => {
+          if (!(await U.confirmModal({ title: 'Elimina Valutazione', message: 'Eliminare questa scheda di valutazione?', confirmText: 'Elimina', danger: true }))) return;
+          const r2 = await window.AS_API.callApi('campo4.eliminaValutazione', { idValutazione: b.dataset.delVal });
+          U.toast(r2.ok ? r2.message : r2.error);
+          if (r2.ok) refreshVal();
+        }));
+      }
+      U.$('f4AddValBtn').addEventListener('click', async () => {
+        const aRes = await window.AS_API.callApi('atleti.list', {});
+        const atls = (aRes.ok && aRes.data && aRes.data.atleti) || [];
+        const selScore = (id) => `<select class="select select-sm" id="${id}">${[1,2,3,4,5].map((n) => `<option value="${n}" ${n===4?'selected':''}>${n} / 5</option>`).join('')}</select>`;
+        const m2 = U.openModal({
+          title: 'Nuova Valutazione Periodica',
+          bodyHtml: `
+            <div class="grid cols-2">
+              <div style="grid-column:1/-1;"><label class="label-sm">Atleta *</label>
+                <select class="select select-sm" id="valAtl">${atls.map((a) => `<option value="${U.esc(a.idAtleta)}" data-cat="${U.esc(a.categoria || '')}">${U.esc(a.nomeCompleto)} (${U.esc(a.categoria || '—')})</option>`).join('')}</select>
+              </div>
+              <div><label class="label-sm">Periodo</label><select class="select select-sm" id="valPer"><option value="AUTUNNO">Autunno</option><option value="INVERNO">Inverno</option><option value="PRIMAVERA">Primavera</option><option value="FINE_STAGIONE">Fine Stagione</option></select></div>
+              <div><label class="label-sm">Ruolo consigliato</label><input class="input input-sm" id="valRuolo" placeholder="es. Esterno / Mezzala"></div>
+              <div><label class="label-sm">Impegno</label>${selScore('valImp')}</div>
+              <div><label class="label-sm">Tecnica</label>${selScore('valTec')}</div>
+              <div><label class="label-sm">Tattica / Letture</label>${selScore('valTat')}</div>
+              <div><label class="label-sm">Comportamento</label>${selScore('valCom')}</div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Note crescita / obiettivi</label><textarea class="input input-sm" id="valNote" rows="2"></textarea></div>
+            </div>`,
+          footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="valSaveBtn">Salva Valutazione</button>'
+        });
+        if (!m2) return;
+        U.$('valSaveBtn').addEventListener('click', async () => {
+          const sel = U.$('valAtl');
+          const cat = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].dataset.cat : '';
+          const r = await window.AS_API.callApi('campo4.salvaValutazione', {
+            idAtleta: sel.value, categoria: cat, periodo: U.$('valPer').value,
+            ruoloConsigliato: U.$('valRuolo').value.trim(),
+            impegno: parseInt(U.$('valImp').value, 10), tecnica: parseInt(U.$('valTec').value, 10),
+            tattica: parseInt(U.$('valTat').value, 10), comportamento: parseInt(U.$('valCom').value, 10),
+            note: U.$('valNote').value.trim()
+          });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) { m2.close(); openValutazioniModal(); }
+        });
+      });
+      refreshVal();
+    }
+
     function drawShell() {
       root.innerHTML = `
         <div class="f4-tabs">
@@ -669,6 +921,7 @@
             </div>
             <div class="flex gap-8">
               ${S.hasOfflineDraft && !S.editIdScheda ? `<span class="f4-draft-pill">Bozza offline <button type="button" id="f4ClearDraftBtn" style="background:none;border:none;color:#fff;cursor:pointer;font-weight:900;padding:0 2px;">✕</button></span>` : ''}
+              <button type="button" class="btn btn-secondary btn-sm" id="f4OpenLibBtn">📚 Libreria</button>
               ${!S.editIdScheda ? `<button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4DupLastBtn">${UI_ICONS.copy}<span>Duplica ultima</span></button>` : ''}
               ${S.editIdScheda ? '<button type="button" class="btn btn-secondary btn-sm" id="f4CancelEdit">Annulla</button>' : ''}
             </div>
@@ -824,6 +1077,9 @@
         U.toast('Bozza offline cancellata.');
         drawBody();
       });
+
+      const btnOpenLib = U.$('f4OpenLibBtn');
+      if (btnOpenLib) btnOpenLib.addEventListener('click', openLibreriaEserciziModal);
 
       // Duplica ultima seduta (1 clic)
       const btnDup = U.$('f4DupLastBtn');
@@ -1022,7 +1278,11 @@
             <button type="button" class="subtab ${S.statsMode === 'squadra' ? 'active' : ''}" data-sm="squadra">Squadra &amp; FIGC</button>
             <button type="button" class="subtab ${S.statsMode === 'giocatore' ? 'active' : ''}" data-sm="giocatore">Classifica Presenze (${(st.classificaPresenze || []).length})</button>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4BtnReportPdf">${UI_ICONS.pdf}<span>Report Squadra PDF</span></button>
+          <div class="flex gap-8" style="flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="f4BtnValMod">⭐ Valutazioni</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="f4BtnInfMod">🏥 Infortuni</button>
+            <button type="button" class="btn btn-secondary btn-sm f4-btn-ic" id="f4BtnReportPdf">${UI_ICONS.pdf}<span>Report PDF</span></button>
+          </div>
         </div>
 
         ${S.statsMode === 'squadra' ? `
@@ -1101,6 +1361,10 @@
         U.$('f4DtCat').addEventListener('change', async (e) => { S.filtroCatStats = e.target.value; await loadStats(); drawBody(); });
       }
       body.querySelectorAll('[data-sm]').forEach((b) => b.addEventListener('click', () => { S.statsMode = b.dataset.sm; drawBody(); }));
+      const btnValM = U.$('f4BtnValMod');
+      if (btnValM) btnValM.addEventListener('click', openValutazioniModal);
+      const btnInfM = U.$('f4BtnInfMod');
+      if (btnInfM) btnInfM.addEventListener('click', openInfortuniModal);
       const btnRepPdf = U.$('f4BtnReportPdf');
       if (btnRepPdf) btnRepPdf.addEventListener('click', async () => {
         if (!S.partiteData) await loadPartite();
@@ -1247,6 +1511,14 @@
     function renderTabConvocabili(body) {
       const c = S.convDataObj || { rosaDisponibili: [], fuoriQuotaDisponibili: [], nonDisponibili: [], disciplinare: [] };
       const catsList = isSup ? init.tutteCategorie : init.mieCategorie;
+      const convStati = getConvStatiMap();
+      const confCount = Array.from(S.convSelezionati).filter((id) => (convStati[id] || 'CONFERMATO') === 'CONFERMATO').length;
+      const renderConfBtn = (id) => {
+        const st = convStati[id] || 'CONFERMATO';
+        const cls = st === 'CONFERMATO' ? 'badge-ok' : (st === 'IN_DUBBIO' ? 'badge-warn' : 'badge-err');
+        const lbl = st === 'CONFERMATO' ? '✓ Conf.' : (st === 'IN_DUBBIO' ? '? Dubbio' : '✕ Assente');
+        return `<button type="button" class="badge ${cls}" data-conv-st="${U.esc(id)}" style="cursor:pointer;border:none;" title="Tocca per cambiare stato risposta">${lbl}</button>`;
+      };
 
       const renderAssBadge = (g) => {
         if (!g.assenzaRecente || !g.assenzaRecente.motivo) return '';
@@ -1274,7 +1546,7 @@
             <div class="kpi"><div class="kpi-label">Disponibili</div><div class="kpi-val" style="color:var(--ok);">${c.rosaDisponibili.length}</div></div>
             <div class="kpi"><div class="kpi-label">Fuori Quota</div><div class="kpi-val orange">${c.fuoriQuotaDisponibili.length}</div></div>
             <div class="kpi"><div class="kpi-label">Non Disp.</div><div class="kpi-val" style="color:var(--err);">${c.nonDisponibili.length}</div></div>
-            <div class="kpi"><div class="kpi-label">Convocati</div><div class="kpi-val">${S.convSelezionati.size}</div></div>
+            <div class="kpi"><div class="kpi-label">Convocati</div><div class="kpi-val">${S.convSelezionati.size}</div><div class="kpi-sub">${confCount} confermati</div></div>
           </div>
           <div class="flex gap-8 mt-12" style="flex-wrap:wrap;">
             <button type="button" class="btn btn-primary btn-sm f4-btn-ic" id="f4BtnWaConv" style="background:#25D366;border-color:#25D366;color:#fff;">${UI_ICONS.whatsapp}<span>Lista Convocati WhatsApp</span></button>
@@ -1300,7 +1572,9 @@
                     <div class="muted" style="font-size:11px;">${U.esc(g.enteTesseramento)} · Visita: ${g.statoVisita === 'IN_SCADENZA' ? 'In scad. ' + U.fmtDataIta(g.scadenzaVisita) : 'OK'}</div>
                   </div>
                 </div>
-                <span class="badge ${sel ? 'badge-ok' : 'badge-muted'}">${sel ? 'CONVOCATO' : 'ESCLUSO'}</span>
+                <div class="flex gap-8" style="align-items:center;" onclick="event.stopPropagation()">
+                  ${sel ? renderConfBtn(g.idAtleta) : '<span class="badge badge-muted">ESCLUSO</span>'}
+                </div>
               </div>`;
           }).join('')}
 
@@ -1363,6 +1637,11 @@
       U.$('f4ConvCat').addEventListener('change', async (e) => { S.convCat = e.target.value; await loadConvocabili(); drawBody(); });
       U.$('f4ConvData').addEventListener('change', async (e) => { S.convData = e.target.value || oggi; await loadConvocabili(); drawBody(); });
 
+      body.querySelectorAll('[data-conv-st]').forEach((btn) => btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        cycleConvStato(btn.dataset.convSt);
+        drawBody();
+      }));
       body.querySelectorAll('[data-f4-csel]').forEach((card) => card.addEventListener('click', () => {
         const id = card.dataset.f4Csel;
         if (S.convSelezionati.has(id)) S.convSelezionati.delete(id);

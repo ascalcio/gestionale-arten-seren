@@ -1,5 +1,5 @@
 /**
- * App shell PWA — v5.2.0 (ASD Arten Seren Calcio).
+ * App shell PWA — v5.4.0 (Bootstrap Unico) (ASD Arten Seren Calcio).
  * Include: Login sicuro, menu dinamico per ruolo (DIREZIONE / SEGRETERIA / MISTER),
  * Dashboard live, Simulatore Sconto Fratelli & Borsa Solidale (esempio reale verificabile),
  * Gestione Utenti/PIN & Config/Audit (solo DIREZIONE) e guida installazione telefono.
@@ -1012,12 +1012,27 @@
       });
     }
 
-    // Ripristina sessione attiva se live
+    // Ripristina sessione attiva se live con chiamata unica app.bootstrap (riduce i tempi di avvio)
     const saved = window.AS_API.getSession();
     if (window.AS_API.isLiveMode() && saved) {
-      window.AS_API.callApi('auth.me', {}).then((res) => {
-        if (res.ok) {
-          enterApp(res.user, res.permissions, 'LIVE');
+      window.AS_API.callApi('app.bootstrap', {}).then((res) => {
+        if (res.ok && res.data && res.data.user) {
+          const bd = res.data;
+          if (bd.configPublic) {
+            window.AS_API.seedCache('config.getPublic', {}, bd.configPublic);
+            if (Array.isArray(bd.configPublic.categorie) && bd.configPublic.categorie.length > 0) {
+              state.categorie = bd.configPublic.categorie;
+              state.stagioneAttiva = bd.configPublic.stagioneAttiva || state.stagioneAttiva;
+              if (Array.isArray(bd.configPublic.regoleFuoriQuota)) state.regoleFuoriQuota = bd.configPublic.regoleFuoriQuota;
+              if (bd.configPublic.giorniAlertVisita) state.giorniAlertVisita = Number(bd.configPublic.giorniAlertVisita);
+              state.configLoaded = true;
+            }
+          }
+          if (bd.dashboard) window.AS_API.seedCache('dashboard.get', {}, bd.dashboard);
+          if (bd.primaSquadra) window.AS_API.seedCache('primaSquadra.get', {}, bd.primaSquadra);
+          if (bd.promemoria) window.AS_API.seedCache('promemoria.list', {}, bd.promemoria);
+          if (bd.radar) window.AS_API.seedCache('radar.list', {}, bd.radar);
+          enterApp(bd.user, bd.permissions, 'LIVE');
         } else {
           window.AS_API.clearSession();
         }

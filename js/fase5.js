@@ -1,5 +1,5 @@
 /**
- * Modulo Frontend Fase 5 — Suite Pro Completa (v5.3.0)
+ * Modulo Frontend Fase 5 — Suite Pro Completa (v5.4.0 — Scadenzario ASD, Sponsor, 730 Massivo & Archiviazione)
  * ASD Arten Seren Calcio:
  *  1. Hub Comunicazioni & Broadcast WhatsApp (Visite, Saldi, Compleanni, Rubrica/CCN per categoria)
  *  2. Fabbisogno Fornitore aggregato per Taglia + Segna tutti come ORDINATO
@@ -209,9 +209,11 @@
 
     const isDir = ctx.user && ctx.user.ruolo === 'DIREZIONE';
     const S = {
-      tab: 'fabbisogno', // fabbisogno | preiscrizioni | export | stagione
+      tab: 'fabbisogno', // fabbisogno | preiscrizioni | scadenzario | sponsor | export | stagione
       fabbData: null,
       preData: null,
+      scadData: null,
+      sponData: null,
       stagData: null
     };
 
@@ -222,6 +224,12 @@
       } else if (S.tab === 'preiscrizioni' && !S.preData) {
         const r = await window.AS_API.callApi('fase5.preiscrizioniList', {});
         if (r.ok) S.preData = r.data;
+      } else if (S.tab === 'scadenzario' && !S.scadData) {
+        const r = await window.AS_API.callApi('fase5.scadenzarioList', {});
+        if (r.ok) S.scadData = r.data;
+      } else if (S.tab === 'sponsor' && !S.sponData) {
+        const r = await window.AS_API.callApi('fase5.sponsorList', { stagione: ctx.stagioneAttiva });
+        if (r.ok) S.sponData = r.data;
       } else if (S.tab === 'stagione' && !S.stagData) {
         const r = await window.AS_API.callApi('fase5.stagioneList', { stagione: ctx.stagioneAttiva });
         if (r.ok) S.stagData = r.data;
@@ -233,10 +241,12 @@
 
       root.innerHTML = `
         <div class="subtabs">
-          <button type="button" class="subtab ${S.tab === 'fabbisogno' ? 'active' : ''}" data-pt="fabbisogno">Fabbisogno Kit</button>
-          <button type="button" class="subtab ${S.tab === 'preiscrizioni' ? 'active' : ''}" data-pt="preiscrizioni">Pre-iscrizioni</button>
-          <button type="button" class="subtab ${S.tab === 'export' ? 'active' : ''}" data-pt="export">Export CSV</button>
-          ${isDir ? `<button type="button" class="subtab ${S.tab === 'stagione' ? 'active' : ''}" data-pt="stagione">Stagione (+1)</button>` : ''}
+          <button type="button" class="subtab ${S.tab === 'fabbisogno' ? 'active' : ''}" data-pt="fabbisogno">Fabbisogno</button>
+          <button type="button" class="subtab ${S.tab === 'preiscrizioni' ? 'active' : ''}" data-pt="preiscrizioni">Pre-iscr.</button>
+          <button type="button" class="subtab ${S.tab === 'scadenzario' ? 'active' : ''}" data-pt="scadenzario">Scadenzario ASD</button>
+          <button type="button" class="subtab ${S.tab === 'sponsor' ? 'active' : ''}" data-pt="sponsor">Sponsor</button>
+          <button type="button" class="subtab ${S.tab === 'export' ? 'active' : ''}" data-pt="export">Export &amp; 730</button>
+          ${isDir ? `<button type="button" class="subtab ${S.tab === 'stagione' ? 'active' : ''}" data-pt="stagione">Stagione</button>` : ''}
         </div>
         <div id="p5Body" class="mt-8"></div>
       `;
@@ -249,6 +259,8 @@
       const body = U.$('p5Body');
       if (S.tab === 'fabbisogno') drawFabbisogno(body);
       else if (S.tab === 'preiscrizioni') drawPreiscrizioni(body);
+      else if (S.tab === 'scadenzario') drawScadenzario(body);
+      else if (S.tab === 'sponsor') drawSponsor(body);
       else if (S.tab === 'export') drawExport(body);
       else if (S.tab === 'stagione') drawStagione(body);
     }
@@ -397,7 +409,182 @@
       }));
     }
 
-    // --- C) EXPORT CSV 1-CLIC ---
+
+    // --- B2) SCADENZARIO SOCIETARIO ASD (DAE, BLSD, RASD, SAFEGUARDING, POLIZZE) ---
+    function drawScadenzario(body) {
+      const list = (S.scadData && S.scadData.scadenze) || [];
+      const oggi = U.todayIsoLocal();
+      body.innerHTML = `
+        <div class="card card-accent">
+          <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 class="card-title" style="margin:0;">Scadenzario Societario &amp; Obblighi ASD</h2>
+              <div class="muted" style="font-size:12px;">DAE Rasai/Arten, corsi BLSD, RASD, Safeguarding/MOG, Polizze e Cariche sociali</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAddScadAsd">+ Nuova Scadenza</button>
+          </div>
+          <div class="flex gap-8 mt-8" style="flex-wrap:wrap;">
+            ${[['DAE', 'Piastre/Batteria DAE Rasai'], ['BLSD', 'Rinnovo Corso BLSD Staff'], ['RASD', 'Aggiornamento Registro RASD'], ['SAFEGUARDING', 'Verifica Modello MOG / Safeguarding'], ['POLIZZA', 'Rinnovo Polizza Assicurativa']]
+              .map(([cat, tit]) => `<button type="button" class="btn btn-secondary btn-sm" data-scad-pre-cat="${cat}" data-scad-pre-tit="${tit}" style="font-size:11px;">+ ${cat}</button>`).join('')}
+          </div>
+        </div>
+        <div class="card mt-12">
+          <h3 class="card-title">Scadenze Registrate (${list.length})</h3>
+          ${list.length === 0 ? '<div class="muted">Nessuna scadenza inserita. Usa i tasti rapidi qui sopra per iniziare.</div>' : list.map((s) => {
+            const scaduta = s.dataScadenza && s.dataScadenza < oggi && s.stato !== 'COMPLETATA';
+            return `
+              <div class="row-item mt-8" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;${s.stato === 'COMPLETATA' ? 'opacity:.6;' : ''}">
+                <div>
+                  <span class="badge ${scaduta ? 'badge-err' : (s.stato === 'COMPLETATA' ? 'badge-ok' : 'badge-orange')}">${U.esc(s.categoria)}</span>
+                  <strong style="margin-left:5px;">${U.esc(s.titolo)}</strong>
+                  <div class="muted" style="font-size:11.5px;margin-top:2px;">
+                    Scadenza: <strong>${U.fmtDataIta(s.dataScadenza)}</strong>${s.responsabile ? ' · Resp: ' + U.esc(s.responsabile) : ''}${s.note ? ' · ' + U.esc(s.note) : ''}
+                  </div>
+                </div>
+                <div class="flex gap-8">
+                  <button type="button" class="btn btn-secondary btn-sm" data-scad-done="${U.esc(s.idScadenza)}">${s.stato === 'COMPLETATA' ? 'Riapri' : '✓ Fatto'}</button>
+                  <button type="button" class="btn btn-danger btn-sm" data-scad-del="${U.esc(s.idScadenza)}">✕</button>
+                </div>
+              </div>`;
+          }).join('')}
+        </div>
+      `;
+
+      function openScadModal(preCat, preTit) {
+        const m = U.openModal({
+          title: 'Nuova Scadenza Societaria ASD',
+          bodyHtml: `
+            <div class="grid cols-2">
+              <div><label class="label-sm">Categoria</label>
+                <select class="select select-sm" id="saCat">
+                  ${['DAE', 'BLSD', 'RASD', 'SAFEGUARDING', 'POLIZZA', 'CARICHE', 'GENERALE'].map((c) => `<option value="${c}" ${c === preCat ? 'selected' : ''}>${c}</option>`).join('')}
+                </select>
+              </div>
+              <div><label class="label-sm">Data Scadenza *</label><input type="date" class="input input-sm" id="saData" value="${oggi}"></div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Titolo *</label><input class="input input-sm" id="saTit" value="${U.esc(preTit || '')}"></div>
+              <div><label class="label-sm">Responsabile</label><input class="input input-sm" id="saResp" placeholder="es. Segreteria / Presidente"></div>
+              <div><label class="label-sm">Note</label><input class="input input-sm" id="saNote"></div>
+            </div>`,
+          footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="saSaveBtn">Salva Scadenza</button>'
+        });
+        if (!m) return;
+        U.$('saSaveBtn').addEventListener('click', async () => {
+          const r = await window.AS_API.callApi('fase5.salvaScadenzaAsd', {
+            categoria: U.$('saCat').value, dataScadenza: U.$('saData').value,
+            titolo: U.$('saTit').value.trim(), responsabile: U.$('saResp').value.trim(), note: U.$('saNote').value.trim()
+          });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) { m.close(); S.scadData = null; draw(); }
+        });
+      }
+
+      U.$('btnAddScadAsd').addEventListener('click', () => openScadModal('GENERALE', ''));
+      body.querySelectorAll('[data-scad-pre-cat]').forEach((b) => b.addEventListener('click', () => openScadModal(b.dataset.scadPreCat, b.dataset.scadPreTit)));
+      body.querySelectorAll('[data-scad-done]').forEach((b) => b.addEventListener('click', async () => {
+        const s = list.find((x) => x.idScadenza === b.dataset.scadDone);
+        if (!s) return;
+        const r = await window.AS_API.callApi('fase5.salvaScadenzaAsd', Object.assign({}, s, { stato: s.stato === 'COMPLETATA' ? 'ATTIVA' : 'COMPLETATA' }));
+        U.toast(r.ok ? r.message : r.error);
+        if (r.ok) { S.scadData = null; draw(); }
+      }));
+      body.querySelectorAll('[data-scad-del]').forEach((b) => b.addEventListener('click', async () => {
+        if (!(await U.confirmModal({ title: 'Elimina Scadenza', message: 'Eliminare questa scadenza societaria?', confirmText: 'Elimina', danger: true }))) return;
+        const r = await window.AS_API.callApi('fase5.eliminaScadenzaAsd', { idScadenza: b.dataset.scadDel });
+        U.toast(r.ok ? r.message : r.error);
+        if (r.ok) { S.scadData = null; draw(); }
+      }));
+    }
+
+    // --- B3) SPONSOR & CONVENZIONI ---
+    function drawSponsor(body) {
+      const sd = S.sponData || { totalePattuito: 0, totaleIncassato: 0, sponsor: [] };
+      const list = sd.sponsor || [];
+      body.innerHTML = `
+        <div class="card card-accent">
+          <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h2 class="card-title" style="margin:0;">Sponsor &amp; Convenzioni (${U.esc(ctx.stagioneAttiva)})</h2>
+              <div class="muted" style="font-size:12px;">Gestione accordi, contropartite e registrazione incassi collegata alla Tesoreria</div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAddSponsor">+ Nuovo Sponsor</button>
+          </div>
+          <div class="grid kpi-grid mt-12">
+            <div class="kpi"><div class="kpi-label">Pattuito</div><div class="kpi-val orange">${U.euro(sd.totalePattuito)}</div></div>
+            <div class="kpi"><div class="kpi-label">Incassato</div><div class="kpi-val" style="color:var(--ok);">${U.euro(sd.totaleIncassato)}</div></div>
+          </div>
+        </div>
+        <div class="card mt-12">
+          <h3 class="card-title">Elenco Sponsor (${list.length})</h3>
+          ${list.length === 0 ? '<div class="muted">Nessuno sponsor registrato per la stagione corrente.</div>' : list.map((sp) => `
+            <div class="row-item mt-8" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <div>
+                <strong>${U.esc(sp.azienda)}</strong>
+                <span class="badge ${sp.residuo <= 0 && sp.importoPattuito > 0 ? 'badge-ok' : 'badge-warn'}" style="margin-left:5px;">${sp.residuo <= 0 && sp.importoPattuito > 0 ? 'SALDATO' : ('Residuo ' + U.euro(sp.residuo))}</span>
+                <div class="muted" style="font-size:11.5px;margin-top:2px;">
+                  Pattuito: ${U.euro(sp.importoPattuito)} · Incassato: ${U.euro(sp.importoIncassato)}${sp.referente ? ' · Ref: ' + U.esc(sp.referente) : ''}${sp.contropartite ? ' · ' + U.esc(sp.contropartite) : ''}
+                </div>
+              </div>
+              <div class="flex gap-8">
+                ${isDir && sp.residuo > 0 ? `<button type="button" class="btn btn-primary btn-sm" data-sp-inc="${U.esc(sp.idSponsor)}">Incassa</button>` : ''}
+                ${isDir ? `<button type="button" class="btn btn-danger btn-sm" data-sp-del="${U.esc(sp.idSponsor)}">✕</button>` : ''}
+              </div>
+            </div>`).join('')}
+        </div>
+      `;
+
+      U.$('btnAddSponsor').addEventListener('click', () => {
+        const m = U.openModal({
+          title: 'Nuovo Sponsor / Convenzione',
+          bodyHtml: `
+            <div class="grid cols-2">
+              <div style="grid-column:1/-1;"><label class="label-sm">Azienda / Ente *</label><input class="input input-sm" id="spAz" style="text-transform:uppercase;"></div>
+              <div><label class="label-sm">Referente</label><input class="input input-sm" id="spRef"></div>
+              <div><label class="label-sm">Importo pattuito (€)</label><input type="number" step="0.01" min="0" class="input input-sm" id="spImp" value="500"></div>
+              <div><label class="label-sm">Telefono</label><input class="input input-sm" id="spTel"></div>
+              <div><label class="label-sm">Email</label><input type="email" class="input input-sm" id="spMail"></div>
+              <div style="grid-column:1/-1;"><label class="label-sm">Contropartite (es. Maglie, Cartellone Rasai, Borsa Solidale)</label><input class="input input-sm" id="spContr"></div>
+            </div>`,
+          footerHtml: '<button type="button" class="btn btn-primary btn-sm" id="spSaveBtn">Salva Sponsor</button>'
+        });
+        if (!m) return;
+        U.$('spSaveBtn').addEventListener('click', async () => {
+          const r = await window.AS_API.callApi('fase5.salvaSponsor', {
+            stagione: ctx.stagioneAttiva, azienda: U.$('spAz').value.trim(), referente: U.$('spRef').value.trim(),
+            importoPattuito: parseFloat(U.$('spImp').value) || 0, telefono: U.$('spTel').value.trim(),
+            email: U.$('spMail').value.trim(), contropartite: U.$('spContr').value.trim()
+          });
+          U.toast(r.ok ? r.message : r.error);
+          if (r.ok) { m.close(); S.sponData = null; draw(); }
+        });
+      });
+
+      body.querySelectorAll('[data-sp-inc]').forEach((b) => b.addEventListener('click', async () => {
+        const sp = list.find((x) => x.idSponsor === b.dataset.spInc);
+        if (!sp) return;
+        const val = await U.promptModal({
+          title: `Incassa Sponsor · ${sp.azienda}`,
+          message: 'L\'importo verrà registrato automaticamente anche come entrata SPONSOR in Tesoreria.',
+          label: 'Importo incassato (€)',
+          defaultValue: String(sp.residuo),
+          confirmText: 'Registra Incasso'
+        });
+        if (!val) return;
+        const imp = parseFloat(String(val).replace(',', '.'));
+        if (!imp || imp <= 0) { U.toast('Importo non valido.'); return; }
+        const r = await window.AS_API.callApi('fase5.incassaSponsor', { idSponsor: sp.idSponsor, importo: imp, metodo: 'BONIFICO' });
+        U.toast(r.ok ? r.message : r.error);
+        if (r.ok) { S.sponData = null; draw(); }
+      }));
+
+      body.querySelectorAll('[data-sp-del]').forEach((b) => b.addEventListener('click', async () => {
+        if (!(await U.confirmModal({ title: 'Elimina Sponsor', message: 'Rimuovere questo sponsor dall\'elenco?', confirmText: 'Elimina', danger: true }))) return;
+        const r = await window.AS_API.callApi('fase5.eliminaSponsor', { idSponsor: b.dataset.spDel });
+        U.toast(r.ok ? r.message : r.error);
+        if (r.ok) { S.sponData = null; draw(); }
+      }));
+    }
+
+    // --- C) EXPORT CSV 1-CLIC & RIEPILOGHI 730 MASSIVI ---
     function drawExport(body) {
       const annoCur = new Date().getFullYear();
       const cats = (ctx.categorie || []).map((c) => c.categoria);
@@ -425,6 +612,20 @@
             </div>
             <button type="button" class="btn btn-primary mt-12" style="width:100%;" id="expRosaBtn">Scarica CSV Rosa Atleti</button>
           </div>
+        </div>
+
+        <div class="card card-accent mt-12">
+          <div class="flex between" style="align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <h3 class="card-title" style="margin:0;">📄 Riepiloghi 730 Famiglie (Elenco Annuale)</h3>
+              <div class="muted" style="font-size:12px;">Trova tutte le famiglie con pagamenti tracciabili detraibili nell'anno e genera i PDF 730 in sequenza</div>
+            </div>
+            <div class="flex gap-8" style="align-items:center;">
+              <input type="number" class="input input-sm" id="f730AnnoInp" value="${annoCur}" style="width:88px;">
+              <button type="button" class="btn btn-primary btn-sm" id="f730LoadBtn">Carica Famiglie</button>
+            </div>
+          </div>
+          <div id="f730ListBox" class="mt-12"></div>
         </div>
       `;
 
@@ -461,6 +662,40 @@
         );
         U.toast(`Esportati ${rows.length} atleti!`);
       });
+
+      U.$('f730LoadBtn').addEventListener('click', async () => {
+        const anno = U.$('f730AnnoInp').value || String(annoCur);
+        const box = U.$('f730ListBox');
+        box.innerHTML = U.skeletonHtml ? U.skeletonHtml(2) : '<div class="muted">Ricerca...</div>';
+        const r = await window.AS_API.callApi('fase5.famiglie730List', { anno });
+        if (!r.ok || !r.data) { box.innerHTML = `<div class="alert alert-err">${U.esc(r.error || 'Errore.')}</div>`; return; }
+        const fams = r.data.famiglie || [];
+        if (!fams.length) { box.innerHTML = '<div class="muted">Nessuna famiglia con pagamenti detraibili tracciabili nel ' + U.esc(anno) + '.</div>'; return; }
+        box.innerHTML = fams.map((f, idx) => `
+          <div class="row-item mt-8" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+            <div>
+              <strong>${U.esc(f.intestatario)}</strong> <span class="mono muted" style="font-size:11px;">${U.esc(f.cfIntestatario || '')}</span>
+              <div class="muted" style="font-size:11.5px;">${f.count} ricevute · Totale tracciabile: <strong style="color:var(--ok);">${U.euro(f.totale)}</strong></div>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm" data-gen730-idx="${idx}">Genera PDF 730</button>
+          </div>`).join('');
+        box.querySelectorAll('[data-gen730-idx]').forEach((b) => b.addEventListener('click', async () => {
+          const f = fams[parseInt(b.dataset.gen730Idx, 10)];
+          if (!f) return;
+          b.disabled = true; b.textContent = 'Genero...';
+          const res = await window.AS_API.callApi('pagamenti.riepilogoFiscaleFamiglia', {
+            idGenitore: f.idGenitore, cfIntestatario: f.cfIntestatario, intestatario: f.intestatario, anno
+          }, { timeoutMs: 45000 });
+          b.disabled = false;
+          if (res.ok && res.data && res.data.linkPdf) {
+            b.textContent = '✓ PDF pronto';
+            window.open(res.data.linkPdf, '_blank', 'noopener');
+          } else {
+            b.textContent = 'Genera PDF 730';
+          }
+          U.toast(res.ok ? res.message : res.error);
+        }));
+      });
     }
 
     // --- D) CAMBIO STAGIONE AUTOMATICO (+1 ANNO) & QUOTE CATEGORIE ---
@@ -476,7 +711,10 @@
               <h2 class="card-title" style="margin:0;">Cambio Stagione Automatico (+1 Anno FIGC)</h2>
               <div class="muted" style="font-size:12px;">Stagione attiva: <strong>${U.esc(sd.stagioneAttiva)}</strong>. Genera in 1 clic <strong>${U.esc(nextStag)}</strong> spostando automaticamente tutte le annate FIGC e le regole fuori quota di +1 anno.</div>
             </div>
-            <button type="button" class="btn btn-primary btn-sm" id="genNextStagBtn">Genera Stagione ${U.esc(nextStag)}</button>
+            <div class="flex gap-8" style="flex-wrap:wrap;">
+              <button type="button" class="btn btn-secondary btn-sm" id="archOldStagBtn">🗄️ Archivia Stagione Passata</button>
+              <button type="button" class="btn btn-primary btn-sm" id="genNextStagBtn">Genera Stagione ${U.esc(nextStag)}</button>
+            </div>
           </div>
         </div>
 
@@ -500,6 +738,19 @@
           </div>
         </div>
       `;
+
+      U.$('archOldStagBtn').addEventListener('click', async () => {
+        const stagTarget = await U.promptModal({
+          title: 'Archiviazione Stagione Passata',
+          message: 'Sposta le sedute e presenze di una stagione conclusa in fogli archivio dedicati per mantenere il database veloce.',
+          label: 'Stagione da archiviare (es. 2025/2026)',
+          placeholder: '2025/2026',
+          confirmText: 'Archivia ora'
+        });
+        if (!stagTarget || !stagTarget.trim()) return;
+        const r = await window.AS_API.callApi('fase5.archiviaStagione', { stagioneTarget: stagTarget.trim() }, { timeoutMs: 45000 });
+        U.toast(r.ok ? r.message : r.error);
+      });
 
       U.$('genNextStagBtn').addEventListener('click', async () => {
         const attiva = await U.confirmModal({

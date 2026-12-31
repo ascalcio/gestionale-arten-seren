@@ -1,5 +1,5 @@
 /**
- * Client API CORS-safe verso Google Apps Script (POST text/plain) — v5.3.0
+ * Client API CORS-safe verso Google Apps Script (POST text/plain) — v5.4.0
  * Include Cache istantanea in sessionStorage (0 ms cambio pagina) con invalidazione automatica
  * su ogni azione di scrittura e aggiornamento in sottofondo (stale-while-revalidate).
  */
@@ -32,7 +32,12 @@
     'fase5.comunicazioniData',
     'fase5.fabbisognoData',
     'fase5.stagioneList',
-    'fase5.preiscrizioniList'
+    'fase5.preiscrizioniList',
+    'fase5.scadenzarioList',
+    'fase5.sponsorList',
+    'campo4.valutazioniList',
+    'campo4.libreriaList',
+    'campo4.infortuniList'
   ]);
 
   const CACHE_TTL_MS = 180000; // 3 minuti di validita per apertura istantanea
@@ -163,7 +168,7 @@
       'atleti.get', 'atleti.checkDuplicates', 'documenti.list', 'categorie.list',
       'pagamenti.listAtleta', 'quote.simulatoreFamiglia', 'quote.simulatoreMateriale',
       'campo4.giocatoriAppello', 'campo4.storicoGiocatore',
-      'fase5.exportRicevute', 'fase5.exportRosa'
+      'fase5.exportRicevute', 'fase5.exportRosa', 'fase5.famiglie730List', 'app.bootstrap'
     ]);
     // Solo le vere operazioni di scrittura invalidano la cache (aprire una scheda non svuota più le liste!)
     if (!isRead && !NON_MUTATING.has(action)) {
@@ -195,5 +200,10 @@
     return fresh;
   }
 
-  window.AS_API = { isLiveMode, getSession, saveSession, clearSession, clearCache, callApi };
+  function seedCache(action, payload, data) {
+    if (!CACHEABLE_ACTIONS.has(action)) return;
+    writeCache(makeCacheKey(action, payload || {}), { ok: true, data: data });
+  }
+
+  window.AS_API = { isLiveMode, getSession, saveSession, clearSession, clearCache, seedCache, callApi };
 })();
